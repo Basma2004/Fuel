@@ -1,0 +1,28 @@
+{
+  "totalActiveVehicles": 120,
+  "totalDrivers": 85,
+  "onlineCount": 95,
+  "offlineCount": 25,
+  "vehicles": [
+    { "vehicleNo": "MH12AB1234", "currentTankLevel": 228, "tankCapacity": 300, "tankPercentage": 76, "assignedDriver": "Rajesh Kumar", "driverId": "DRV-0042", "isOnline": true, "lastPing": "2025-05-31T08:58:00Z" },
+    { "vehicleNo": "MH14CD5678", "currentTankLevel": 114, "tankCapacity": 260, "tankPercentage": 44, "assignedDriver": "Suresh Patil", "driverId": "DRV-0019", "isOnline": true, "lastPing": "2025-05-31T08:56:00Z" },
+    { "vehicleNo": "GJ01EF9012", "currentTankLevel": 21, "tankCapacity": 150, "tankPercentage": 14, "assignedDriver": "Vikram Desai", "driverId": "DRV-0027", "isOnline": true, "lastPing": "2025-05-31T08:55:00Z" },
+    { "vehicleNo": "DL04GH3456", "currentTankLevel": 92, "tankCapacity": 120, "tankPercentage": 77, "assignedDriver": "Amit Sharma", "driverId": "DRV-0008", "isOnline": true, "lastPing": "2025-05-31T08:59:00Z" },
+    { "vehicleNo": "KA05IJ7890", "currentTankLevel": 285, "tankCapacity": 300, "tankPercentage": 95, "assignedDriver": "Manjunath Gowda", "driverId": "DRV-0054", "isOnline": true, "lastPing": "2025-05-31T08:57:00Z" },
+    { "vehicleNo": "TN09KL2345", "currentTankLevel": 68, "tankCapacity": 110, "tankPercentage": 62, "assignedDriver": "Karthik Subramanian", "driverId": "DRV-0061", "isOnline": true, "lastPing": "2025-05-31T08:54:00Z" },
+    { "vehicleNo": "RJ14MN6789", "currentTankLevel": 102, "tankCapacity": 300, "tankPercentage": 34, "assignedDriver": "Mahendra Singh", "driverId": "DRV-0033", "isOnline": false, "lastPing": "2025-05-31T04:15:00Z" },
+    { "vehicleNo": "UP32OP1122", "currentTankLevel": 76, "tankCapacity": 90, "tankPercentage": 84, "assignedDriver": "Deepak Verma", "driverId": "DRV-0072", "isOnline": true, "lastPing": "2025-05-31T08:52:00Z" },
+    { "vehicleNo": "WB02QR3344", "currentTankLevel": 18, "tankCapacity": 150, "tankPercentage": 12, "assignedDriver": "Subhash Banerjee", "driverId": "DRV-0049", "isOnline": false, "lastPing": "2025-05-31T05:30:00Z" },
+    { "vehicleNo": "HR26ST5566", "currentTankLevel": 176, "tankCapacity": 220, "tankPercentage": 80, "assignedDriver": "Rakesh Yadav", "driverId": "DRV-0014", "isOnline": true, "lastPing": "2025-05-31T08:58:00Z" },
+    { "vehicleNo": "MH01UV7788", "currentTankLevel": 124, "tankCapacity": 180, "tankPercentage": 69, "assignedDriver": "Santosh Jadhav", "driverId": "DRV-0022", "isOnline": true, "lastPing": "2025-05-31T08:51:00Z" },
+    { "vehicleNo": "GJ05WX9900", "currentTankLevel": 144, "tankCapacity": 320, "tankPercentage": 45, "assignedDriver": "Nitin Patel", "driverId": "DRV-0038", "isOnline": true, "lastPing": "2025-05-31T08:49:00Z" },
+    { "vehicleNo": "KA01YZ2211", "currentTankLevel": 74, "tankCapacity": 85, "tankPercentage": 87, "assignedDriver": "Prakash Shetty", "driverId": "DRV-0081", "isOnline": true, "lastPing": "2025-05-31T08:56:00Z" },
+    { "vehicleNo": "TN01AA4433", "currentTankLevel": 72, "tankCapacity": 200, "tankPercentage": 36, "assignedDriver": "Murugan Vel", "driverId": "DRV-0065", "isOnline": false, "lastPing": "2025-05-31T03:40:00Z" },
+    { "vehicleNo": "DL08BB6655", "currentTankLevel": 88, "tankCapacity": 120, "tankPercentage": 73, "assignedDriver": "Pankaj Tiwari", "driverId": "DRV-0011", "isOnline": true, "lastPing": "2025-05-31T08:53:00Z" },
+    { "vehicleNo": "RJ27CC8877", "currentTankLevel": 48, "tankCapacity": 300, "tankPercentage": 16, "assignedDriver": "Gopal Rathore", "driverId": "DRV-0035", "isOnline": true, "lastPing": "2025-05-31T08:47:00Z" },
+    { "vehicleNo": "UP16DD1010", "currentTankLevel": 58, "tankCapacity": 85, "tankPercentage": 68, "assignedDriver": "Anil Chauhan", "driverId": "DRV-0077", "isOnline": true, "lastPing": "2025-05-31T08:55:00Z" },
+    { "vehicleNo": "MP09EE2020", "currentTankLevel": 64, "tankCapacity": 220, "tankPercentage": 29, "assignedDriver": "Dinesh Joshi", "driverId": "DRV-0044", "isOnline": false, "lastPing": "2025-05-31T02:20:00Z" },
+    { "vehicleNo": "AP28FF3030", "currentTankLevel": 139, "tankCapacity": 240, "tankPercentage": 58, "assignedDriver": "Venkatesh Reddy", "driverId": "DRV-0058", "isOnline": true, "lastPing": "2025-05-31T08:50:00Z" },
+    { "vehicleNo": "TS07GG4040", "currentTankLevel": 18, "tankCapacity": 180, "tankPercentage": 10, "assignedDriver": "Srinivas Rao", "driverId": "DRV-0069", "isOnline": false, "lastPing": "2025-05-31T06:10:00Z" }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "totalOperatingHours": 8500,
+  "totalDistance": 145000,
+  "totalFuel": 87386,
+  "efficiencyRatio": 6.48,
+  "vehicles": [
+    { "vehicleNo": "UP16DD1010", "operatingHours": 186, "distance": 4120, "fuel": 475.9 },
+    { "vehicleNo": "KA01YZ2211", "operatingHours": 204, "distance": 4680, "fuel": 549.9 },
+    { "vehicleNo": "UP32OP1122", "operatingHours": 248, "distance": 5640, "fuel": 683.6 },
+    { "vehicleNo": "DL04GH3456", "operatingHours": 312, "distance": 7260, "fuel": 994.6 },
+    { "vehicleNo": "TN09KL2345", "operatingHours": 284, "distance": 6420, "fuel": 887.2 },
+    { "vehicleNo": "DL08BB6655", "operatingHours": 266, "distance": 6020, "fuel": 848.8 },
+    { "vehicleNo": "HR26ST5566", "operatingHours": 394, "distance": 9120, "fuel": 1315.1 },
+    { "vehicleNo": "MH01UV7788", "operatingHours": 318, "distance": 6980, "fuel": 1026.1 },
+    { "vehicleNo": "MH12AB1234", "operatingHours": 428, "distance": 9840, "fuel": 1490.8 },
+    { "vehicleNo": "KA05IJ7890", "operatingHours": 462, "distance": 10680, "fuel": 1631.9 },
+    { "vehicleNo": "TS07GG4040", "operatingHours": 298, "distance": 6640, "fuel": 1022.6 },
+    { "vehicleNo": "TN01AA4433", "operatingHours": 356, "distance": 7940, "fuel": 1232.3 },
+    { "vehicleNo": "GJ05WX9900", "operatingHours": 448, "distance": 10240, "fuel": 1628.2 },
+    { "vehicleNo": "GJ01EF9012", "operatingHours": 362, "distance": 8140, "fuel": 1298.3 },
+    { "vehicleNo": "RJ14MN6789", "operatingHours": 438, "distance": 9410, "fuel": 1604.4 }
+  ]
+}

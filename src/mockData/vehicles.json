@@ -1,0 +1,22 @@
+[
+  { "vehicleNo": "MH12AB1234", "distance": 742, "fuel": 112.4, "avgMileage": 6.6, "fuelCost": 10566, "fleetGroup": "Heavy Vehicles" },
+  { "vehicleNo": "MH14CD5678", "distance": 685, "fuel": 108.7, "avgMileage": 6.3, "fuelCost": 10218, "fleetGroup": "Heavy Vehicles" },
+  { "vehicleNo": "GJ01EF9012", "distance": 612, "fuel": 98.7, "avgMileage": 6.2, "fuelCost": 9278, "fleetGroup": "Group A" },
+  { "vehicleNo": "DL04GH3456", "distance": 548, "fuel": 76.1, "avgMileage": 7.2, "fuelCost": 7153, "fleetGroup": "Light Vehicles" },
+  { "vehicleNo": "KA05IJ7890", "distance": 790, "fuel": 119.7, "avgMileage": 6.6, "fuelCost": 11252, "fleetGroup": "Heavy Vehicles" },
+  { "vehicleNo": "TN09KL2345", "distance": 465, "fuel": 64.6, "avgMileage": 7.2, "fuelCost": 6072, "fleetGroup": "Light Vehicles" },
+  { "vehicleNo": "RJ14MN6789", "distance": 710, "fuel": 118.3, "avgMileage": 6.0, "fuelCost": 11120, "fleetGroup": "Heavy Vehicles" },
+  { "vehicleNo": "UP32OP1122", "distance": 388, "fuel": 47.3, "avgMileage": 8.2, "fuelCost": 4446, "fleetGroup": "Light Vehicles" },
+  { "vehicleNo": "WB02QR3344", "distance": 524, "fuel": 87.3, "avgMileage": 6.0, "fuelCost": 8206, "fleetGroup": "Group B" },
+  { "vehicleNo": "HR26ST5566", "distance": 660, "fuel": 95.7, "avgMileage": 6.9, "fuelCost": 8996, "fleetGroup": "Group A" },
+  { "vehicleNo": "MH01UV7788", "distance": 495, "fuel": 72.8, "avgMileage": 6.8, "fuelCost": 6843, "fleetGroup": "Group A" },
+  { "vehicleNo": "GJ05WX9900", "distance": 756, "fuel": 120.0, "avgMileage": 6.3, "fuelCost": 11280, "fleetGroup": "Heavy Vehicles" },
+  { "vehicleNo": "KA01YZ2211", "distance": 312, "fuel": 36.7, "avgMileage": 8.5, "fuelCost": 3450, "fleetGroup": "Light Vehicles" },
+  { "vehicleNo": "TN01AA4433", "distance": 584, "fuel": 91.3, "avgMileage": 6.4, "fuelCost": 8582, "fleetGroup": "Group B" },
+  { "vehicleNo": "DL08BB6655", "distance": 430, "fuel": 61.4, "avgMileage": 7.0, "fuelCost": 5772, "fleetGroup": "Light Vehicles" },
+  { "vehicleNo": "RJ27CC8877", "distance": 692, "fuel": 119.3, "avgMileage": 5.8, "fuelCost": 11214, "fleetGroup": "Heavy Vehicles" },
+  { "vehicleNo": "UP16DD1010", "distance": 268, "fuel": 31.2, "avgMileage": 8.6, "fuelCost": 2933, "fleetGroup": "Light Vehicles" },
+  { "vehicleNo": "MP09EE2020", "distance": 538, "fuel": 92.8, "avgMileage": 5.8, "fuelCost": 8723, "fleetGroup": "Group B" },
+  { "vehicleNo": "AP28FF3030", "distance": 625, "fuel": 100.8, "avgMileage": 6.2, "fuelCost": 9475, "fleetGroup": "Group A" },
+  { "vehicleNo": "TS07GG4040", "distance": 472, "fuel": 73.8, "avgMileage": 6.4, "fuelCost": 6937, "fleetGroup": "Group B" }
+]

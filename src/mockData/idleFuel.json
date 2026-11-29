@@ -1,0 +1,22 @@
+{
+  "totalIdleHours": 1240,
+  "totalIdleFuel": 3860,
+  "wastePercentage": 4.2,
+  "vehicles": [
+    { "vehicleNo": "RJ14MN6789", "idleHours": 118.5, "idleFuel": 391.0, "wastePercentage": 7.8 },
+    { "vehicleNo": "MH14CD5678", "idleHours": 106.2, "idleFuel": 348.5, "wastePercentage": 6.9 },
+    { "vehicleNo": "RJ27CC8877", "idleHours": 99.4, "idleFuel": 324.0, "wastePercentage": 6.4 },
+    { "vehicleNo": "WB02QR3344", "idleHours": 94.0, "idleFuel": 298.2, "wastePercentage": 6.1 },
+    { "vehicleNo": "GJ05WX9900", "idleHours": 88.6, "idleFuel": 284.0, "wastePercentage": 5.6 },
+    { "vehicleNo": "MP09EE2020", "idleHours": 82.1, "idleFuel": 259.4, "wastePercentage": 5.3 },
+    { "vehicleNo": "KA05IJ7890", "idleHours": 76.5, "idleFuel": 241.0, "wastePercentage": 4.7 },
+    { "vehicleNo": "AP28FF3030", "idleHours": 68.4, "idleFuel": 212.6, "wastePercentage": 4.4 },
+    { "vehicleNo": "TN01AA4433", "idleHours": 61.2, "idleFuel": 188.5, "wastePercentage": 3.9 },
+    { "vehicleNo": "GJ01EF9012", "idleHours": 55.8, "idleFuel": 171.2, "wastePercentage": 3.6 },
+    { "vehicleNo": "MH12AB1234", "idleHours": 49.0, "idleFuel": 148.0, "wastePercentage": 3.1 },
+    { "vehicleNo": "HR26ST5566", "idleHours": 44.5, "idleFuel": 134.8, "wastePercentage": 2.8 },
+    { "vehicleNo": "TS07GG4040", "idleHours": 39.2, "idleFuel": 117.6, "wastePercentage": 2.5 },
+    { "vehicleNo": "MH01UV7788", "idleHours": 34.0, "idleFuel": 101.4, "wastePercentage": 2.2 },
+    { "vehicleNo": "DL04GH3456", "idleHours": 28.6, "idleFuel": 83.2, "wastePercentage": 1.9 }
+  ]
+}

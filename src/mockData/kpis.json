@@ -1,0 +1,52 @@
+[
+  {
+    "id": "total-fuel-cost",
+    "title": "Total Fuel Cost",
+    "value": 2865430,
+    "formattedValue": "₹ 28,65,430",
+    "unit": "₹",
+    "changePercent": 3.2,
+    "changeDirection": "up",
+    "comparedTo": "vs last month"
+  },
+  {
+    "id": "total-fuel-consumption",
+    "title": "Total Fuel Consumption",
+    "value": 91246,
+    "formattedValue": "91,246 Ltr",
+    "unit": "Ltr",
+    "changePercent": -1.8,
+    "changeDirection": "down",
+    "comparedTo": "vs last month"
+  },
+  {
+    "id": "average-mileage",
+    "title": "Average Mileage",
+    "value": 6.48,
+    "formattedValue": "6.48 km/l",
+    "unit": "km/l",
+    "changePercent": 2.4,
+    "changeDirection": "up",
+    "comparedTo": "vs last month"
+  },
+  {
+    "id": "total-vehicles",
+    "title": "Total Vehicles",
+    "value": 120,
+    "formattedValue": "120 Active Vehicles",
+    "unit": "Vehicles",
+    "changePercent": 0,
+    "changeDirection": "neutral",
+    "comparedTo": "fleet active"
+  },
+  {
+    "id": "total-fuel-entries",
+    "title": "Total Fuel Entries",
+    "value": 342,
+    "formattedValue": "342 This Month",
+    "unit": "Entries",
+    "changePercent": 5.6,
+    "changeDirection": "up",
+    "comparedTo": "vs last month"
+  }
+]

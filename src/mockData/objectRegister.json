@@ -1,0 +1,223 @@
+{
+  "vehicleProfiles": [
+    {
+      "id": "VEH-001",
+      "vehicleNo": "MH12AB1234",
+      "vehicleType": "Truck",
+      "mapIcon": "Truck",
+      "fleetGroup": "Heavy Vehicles",
+      "deviceIMEI": "864251040112341",
+      "assignedDriver": "Rajesh Kumar",
+      "driverId": "DRV-0042"
+    },
+    {
+      "id": "VEH-002",
+      "vehicleNo": "MH14CD5678",
+      "vehicleType": "Truck",
+      "mapIcon": "Truck",
+      "fleetGroup": "Heavy Vehicles",
+      "deviceIMEI": "864251040112342",
+      "assignedDriver": "Suresh Patil",
+      "driverId": "DRV-0019"
+    },
+    {
+      "id": "VEH-003",
+      "vehicleNo": "GJ01EF9012",
+      "vehicleType": "Van",
+      "mapIcon": "Van",
+      "fleetGroup": "Group A",
+      "deviceIMEI": "864251040112343",
+      "assignedDriver": "Vikram Desai",
+      "driverId": "DRV-0027"
+    },
+    {
+      "id": "VEH-004",
+      "vehicleNo": "DL04GH3456",
+      "vehicleType": "Van",
+      "mapIcon": "Van",
+      "fleetGroup": "Light Vehicles",
+      "deviceIMEI": "864251040112344",
+      "assignedDriver": "Amit Sharma",
+      "driverId": "DRV-0008"
+    },
+    {
+      "id": "VEH-005",
+      "vehicleNo": "KA05IJ7890",
+      "vehicleType": "Truck",
+      "mapIcon": "Truck",
+      "fleetGroup": "Heavy Vehicles",
+      "deviceIMEI": "864251040112345",
+      "assignedDriver": "Manjunath Gowda",
+      "driverId": "DRV-0054"
+    },
+    {
+      "id": "VEH-006",
+      "vehicleNo": "TN09KL2345",
+      "vehicleType": "Car",
+      "mapIcon": "Default",
+      "fleetGroup": "Light Vehicles",
+      "deviceIMEI": "864251040112346",
+      "assignedDriver": "Karthik Subramanian",
+      "driverId": "DRV-0061"
+    },
+    {
+      "id": "VEH-007",
+      "vehicleNo": "RJ14MN6789",
+      "vehicleType": "Truck",
+      "mapIcon": "Truck",
+      "fleetGroup": "Heavy Vehicles",
+      "deviceIMEI": "864251040112347",
+      "assignedDriver": "Mahendra Singh",
+      "driverId": "DRV-0033"
+    },
+    {
+      "id": "VEH-008",
+      "vehicleNo": "UP32OP1122",
+      "vehicleType": "Van",
+      "mapIcon": "Van",
+      "fleetGroup": "Light Vehicles",
+      "deviceIMEI": "864251040112348",
+      "assignedDriver": "Deepak Verma",
+      "driverId": "DRV-0072"
+    },
+    {
+      "id": "VEH-009",
+      "vehicleNo": "WB02QR3344",
+      "vehicleType": "Bus",
+      "mapIcon": "Default",
+      "fleetGroup": "Group B",
+      "deviceIMEI": "864251040112349",
+      "assignedDriver": "Subhash Banerjee",
+      "driverId": "DRV-0049"
+    },
+    {
+      "id": "VEH-010",
+      "vehicleNo": "HR26ST5566",
+      "vehicleType": "Truck",
+      "mapIcon": "Truck",
+      "fleetGroup": "Group A",
+      "deviceIMEI": "864251040112350",
+      "assignedDriver": "Rakesh Yadav",
+      "driverId": "DRV-0014"
+    }
+  ],
+  "tankConfigs": [
+    {
+      "vehicleId": "VEH-001",
+      "tankCount": "multi",
+      "tankShape": "regular",
+      "length": 140,
+      "width": 65,
+      "totalVolume": 300,
+      "sensors": [
+        { "sensorId": "SNS-1001", "sensorType": "Capacitive", "installedDate": "2024-03-12" },
+        { "sensorId": "SNS-1002", "sensorType": "Ultrasonic", "installedDate": "2024-03-12" }
+      ]
+    },
+    {
+      "vehicleId": "VEH-002",
+      "tankCount": "multi",
+      "tankShape": "regular",
+      "length": 130,
+      "width": 60,
+      "totalVolume": 260,
+      "sensors": [
+        { "sensorId": "SNS-1003", "sensorType": "Capacitive", "installedDate": "2024-05-20" },
+        { "sensorId": "SNS-1004", "sensorType": "Capacitive", "installedDate": "2024-05-20" }
+      ]
+    },
+    {
+      "vehicleId": "VEH-003",
+      "tankCount": "single",
+      "tankShape": "regular",
+      "length": 95,
+      "width": 52,
+      "totalVolume": 150,
+      "sensors": [
+        { "sensorId": "SNS-1005", "sensorType": "Ultrasonic", "installedDate": "2024-07-04" }
+      ]
+    },
+    {
+      "vehicleId": "VEH-004",
+      "tankCount": "single",
+      "tankShape": "irregular",
+      "length": 84,
+      "width": 48,
+      "totalVolume": 120,
+      "sensors": [
+        { "sensorId": "SNS-1006", "sensorType": "CAN-BUS", "installedDate": "2024-08-18" }
+      ]
+    },
+    {
+      "vehicleId": "VEH-005",
+      "tankCount": "multi",
+      "tankShape": "regular",
+      "length": 145,
+      "width": 64,
+      "totalVolume": 300,
+      "sensors": [
+        { "sensorId": "SNS-1007", "sensorType": "Capacitive", "installedDate": "2024-02-10" },
+        { "sensorId": "SNS-1008", "sensorType": "Capacitive", "installedDate": "2024-02-10" },
+        { "sensorId": "SNS-1009", "sensorType": "Flow Meter", "installedDate": "2024-09-01" }
+      ]
+    },
+    {
+      "vehicleId": "VEH-006",
+      "tankCount": "single",
+      "tankShape": "irregular",
+      "length": 78,
+      "width": 46,
+      "totalVolume": 110,
+      "sensors": [
+        { "sensorId": "SNS-1010", "sensorType": "CAN-BUS", "installedDate": "2024-10-15" }
+      ]
+    },
+    {
+      "vehicleId": "VEH-007",
+      "tankCount": "multi",
+      "tankShape": "regular",
+      "length": 142,
+      "width": 65,
+      "totalVolume": 300,
+      "sensors": [
+        { "sensorId": "SNS-1011", "sensorType": "Capacitive", "installedDate": "2024-01-22" },
+        { "sensorId": "SNS-1012", "sensorType": "Ultrasonic", "installedDate": "2024-06-30" }
+      ]
+    },
+    {
+      "vehicleId": "VEH-008",
+      "tankCount": "single",
+      "tankShape": "irregular",
+      "length": 72,
+      "width": 44,
+      "totalVolume": 90,
+      "sensors": [
+        { "sensorId": "SNS-1013", "sensorType": "Ultrasonic", "installedDate": "2024-11-08" }
+      ]
+    },
+    {
+      "vehicleId": "VEH-009",
+      "tankCount": "single",
+      "tankShape": "regular",
+      "length": 100,
+      "width": 50,
+      "totalVolume": 150,
+      "sensors": [
+        { "sensorId": "SNS-1014", "sensorType": "Capacitive", "installedDate": "2024-04-28" },
+        { "sensorId": "SNS-1015", "sensorType": "Flow Meter", "installedDate": "2024-12-03" }
+      ]
+    },
+    {
+      "vehicleId": "VEH-010",
+      "tankCount": "multi",
+      "tankShape": "regular",
+      "length": 120,
+      "width": 58,
+      "totalVolume": 220,
+      "sensors": [
+        { "sensorId": "SNS-1016", "sensorType": "Capacitive", "installedDate": "2025-01-14" },
+        { "sensorId": "SNS-1017", "sensorType": "CAN-BUS", "installedDate": "2025-01-14" }
+      ]
+    }
+  ]
+}
