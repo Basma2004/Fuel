@@ -4,13 +4,13 @@ import React from 'react';
 import Link from 'next/link';
 import {
   Activity,
+  AlertTriangle,
+  Banknote,
   Bell,
   CalendarCheck,
   CalendarDays,
   CalendarRange,
-  ClipboardList,
-  LayoutDashboard,
-  PauseCircle,
+  Fuel,
   Truck,
   type LucideIcon,
 } from 'lucide-react';
@@ -18,15 +18,15 @@ import type { NavIconName } from '@/lib/constants';
 import { cn } from '@/lib/utils';
 
 const ICON_MAP: Record<NavIconName, LucideIcon> = {
-  LayoutDashboard,
   CalendarDays,
   CalendarRange,
   CalendarCheck,
-  PauseCircle,
   Truck,
   Activity,
   Bell,
-  ClipboardList,
+  Banknote,
+  Fuel,
+  AlertTriangle,
 };
 
 export interface SidebarItemProps {
@@ -46,7 +46,7 @@ export function SidebarItem({
   isCollapsed,
   onClick,
 }: SidebarItemProps) {
-  const IconComponent = ICON_MAP[icon] ?? LayoutDashboard;
+  const IconComponent = ICON_MAP[icon] ?? Activity;
 
   return (
     <Link

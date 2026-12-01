@@ -12,7 +12,7 @@ function getPageTitle(pathname: string): string {
     return 'Dashboard';
   }
   const match = NAV_ITEMS.find(
-    (item) => item.path !== ROUTES.DASHBOARD && (pathname === item.path || pathname.startsWith(`${item.path}/`))
+    (item) => pathname === item.path || pathname.startsWith(`${item.path}/`)
   );
   if (match) {
     return match.label;

@@ -46,50 +46,64 @@ export interface VehicleSummary {
   fleetGroup?: string;
 }
 
+export type TripCompletionStatus = 'completed' | 'in_progress';
+
 export interface DailyReportRow {
   index: number;
-  date: string;
+  tripId: string; // e.g., "TRP-20250531-001"
+  date: string; // YYYY-MM-DD (single day)
+  startTime: string; // HH:mm
+  endTime: string; // HH:mm
   name: string;
   deviceId: string;
-  runPer100km: number;
-  fuelPer100km: number;
-  mileage: number;
-  totalDrivingFuel: number;
-  idleFuel: number;
-  idleHours: number;
-  cost: number;
+  fleetGroup: string;
+  tripStatus: TripCompletionStatus;
+  totalDistance: number; // km
+  fuelConsumedLiters: number; // Ltr (used for weighted fleet Fuel Rate)
+  fuelRateKmPerL: number; // km/L
+  refuelCount: number;
+  totalRefueledLiters: number; // Liters
+  leakEvents: number;
+  leakedLiters: number; // Liters
+  totalSpendEgp: number; // EGP
   invoiceRef: string;
-  fleetGroup?: string;
 }
 
 export interface MonthlyReportRow {
   index: number;
   name: string;
   deviceId: string;
-  month: string;
-  avgRunPer100km: number;
-  avgFuelPer100km: number;
-  totalMileage: number;
-  totalDrivingFuel: number;
-  refuelFlag: boolean;
-  leakFlag: boolean;
+  fleetGroup: string;
+  month: string; // e.g., "May 2025"
+  tripStatus: TripCompletionStatus;
+  completedTrips: number;
+  totalDistance: number; // km
+  fuelConsumedLiters: number; // Ltr
+  fuelRateKmPerL: number; // km/L
+  refuelCount: number;
+  totalRefueledLiters: number; // Liters
+  leakEvents: number;
+  leakedLiters: number; // Liters
+  totalSpendEgp: number; // EGP
   remarks: string;
-  totalCost: number;
   invoiceRef: string;
-  fleetGroup?: string;
 }
 
 export interface AnnualReportRow {
   objectId: string;
+  fleetGroup: string;
   year: number;
-  annualMileage: number;
-  totalAnnualFuel: number;
-  yearlyAvgPer100km: number;
+  tripStatus: TripCompletionStatus;
+  completedTrips: number;
+  totalDistance: number; // km
+  fuelConsumedLiters: number; // Ltr
+  fuelRateKmPerL: number; // km/L
   monthlyTrend: number[]; // 12 monthly values
   refuelCount: number;
-  leakCount: number;
-  yoyVariance: number; // percentage
-  totalSpend: number;
+  totalRefueledLiters: number; // Liters
+  leakEvents: number;
+  leakedLiters: number; // Liters
+  totalSpendEgp: number; // EGP
   invoiceRef: string;
 }
 
@@ -202,6 +216,82 @@ export interface FuelTankConfig {
 export interface ObjectRegisterMockFile {
   vehicleProfiles: VehicleProfile[];
   tankConfigs: FuelTankConfig[];
+}
+
+// ---- Cost Analysis (EGP) ----
+export interface MonthlyCostTrendPoint {
+  month: string; // "Jan" .. "Dec"
+  monthIndex: number; // 1..12
+  actualSpendEgp: number;
+  plannedBudgetEgp: number;
+  distanceKm: number;
+  leakLossEgp: number;
+}
+
+export interface VehicleCostEfficiencyRow {
+  vehicleNo: string;
+  fleetGroup: string;
+  distanceKm: number;
+  fuelConsumedLiters: number;
+  totalFuelCostEgp: number;
+  plannedBudgetEgp: number;
+  costPerKmEgp: number;
+  idleHours: number;
+  idleFuelLiters: number;
+  idleWasteCostEgp: number;
+  leakedLiters: number;
+  leakLossCostEgp: number;
+  potentialSavingsEgp: number;
+}
+
+export interface CostAnalysisData {
+  currency: 'EGP';
+  fuelUnitPriceEgp: number;
+  targetCostPerKmEgp: number;
+  monthlyTrends: MonthlyCostTrendPoint[];
+  vehicles: VehicleCostEfficiencyRow[];
+}
+
+// ---- Refuel Report (EGP) ----
+export interface RefuelEventRow {
+  id: string;
+  timestamp: string; // ISO datetime
+  date: string; // YYYY-MM-DD
+  vehicleNo: string;
+  fleetGroup: string;
+  driverName: string;
+  location: string;
+  stationName: string;
+  tankCapacityLiters: number;
+  tankBeforeLiters: number;
+  tankAfterLiters: number;
+  tankBeforePercent: number;
+  tankAfterPercent: number;
+  volumeAddedLiters: number;
+  unitPriceEgp: number;
+  totalCostEgp: number;
+  receiptRef: string;
+}
+
+// ---- Leak Report (EGP) ----
+export type LeakDetectionSource = 'rule_based' | 'ml_sidecar';
+export type LeakResolutionStatus = 'unresolved' | 'investigating' | 'resolved';
+
+export interface LeakIncidentRow {
+  id: string;
+  timestamp: string; // ISO datetime
+  date: string; // YYYY-MM-DD
+  vehicleNo: string;
+  fleetGroup: string;
+  location: string;
+  severity: AlertSeverity;
+  dropRateLitersPerMin: number;
+  volumeLostLiters: number;
+  estimatedLossEgp: number;
+  detectionSource: LeakDetectionSource;
+  confidencePercent: number;
+  resolutionStatus: LeakResolutionStatus;
+  notes: string;
 }
 
 // ---- Filters ----

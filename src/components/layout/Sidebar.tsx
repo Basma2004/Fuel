@@ -49,7 +49,7 @@ function SidebarContent({
         )}
       >
         <Link
-          href={ROUTES.DASHBOARD}
+          href={ROUTES.LIVE_MONITORING}
           onClick={onItemClick}
           className={cn(
             'flex items-center gap-2.5 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean',

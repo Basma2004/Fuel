@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Check, Cpu, Download, FileJson } from 'lucide-react';
+import { Check, CheckCircle2, Cpu, Download, FileJson } from 'lucide-react';
 import { Badge, Button, Card, Tooltip } from '@/components/ui';
 
 export interface ReportPageLayoutProps {
@@ -37,24 +37,39 @@ export function ReportPageLayout({
 }: ReportPageLayoutProps) {
   return (
     <div className="space-y-5">
-      {/* Page Title & ML Badge */}
+      {/* Page Title & Badges */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-xl font-bold text-ink">{title}</h2>
           <p className="mt-1 text-sm text-ink-muted">{subtitle}</p>
         </div>
 
-        {mlBadge ? (
-          <Tooltip content={mlBadgeTooltip} position="left">
+        <div className="flex flex-wrap items-center gap-2">
+          <Tooltip
+            content="Trip-based reporting: analytical data is logged and included only after each trip is completed."
+            position="left"
+          >
             <Badge
-              variant="info"
-              icon={<Cpu className="h-3.5 w-3.5" />}
-              className="cursor-help border border-ocean/20 px-3 py-1.5 text-xs font-semibold"
+              variant="success"
+              icon={<CheckCircle2 className="h-3.5 w-3.5" />}
+              className="cursor-help border border-success/30 px-3 py-1.5 text-xs font-semibold"
             >
-              + ML Model Input
+              Completed Trips Only
             </Badge>
           </Tooltip>
-        ) : null}
+
+          {mlBadge ? (
+            <Tooltip content={mlBadgeTooltip} position="left">
+              <Badge
+                variant="info"
+                icon={<Cpu className="h-3.5 w-3.5" />}
+                className="cursor-help border border-ocean/20 px-3 py-1.5 text-xs font-semibold"
+              >
+                + ML Model Input
+              </Badge>
+            </Tooltip>
+          ) : null}
+        </div>
       </div>
 
       {/* Optional Quick Summary Row */}

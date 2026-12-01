@@ -7,21 +7,24 @@ export const ROUTES = {
   MOVING_FUEL: '/moving-fuel',
   LIVE_MONITORING: '/live-monitoring',
   ALERTS: '/alerts',
+  COST_ANALYSIS: '/cost-analysis',
+  REFUEL_REPORT: '/refuel-report',
+  LEAK_REPORT: '/leak-report',
   OBJECT_REGISTER: '/object-register',
 } as const;
 
 export type RoutePath = (typeof ROUTES)[keyof typeof ROUTES];
 
 export const NAV_ITEMS = [
-  { label: 'Dashboard', path: ROUTES.DASHBOARD, icon: 'LayoutDashboard' },
+  { label: 'Live Monitoring', path: ROUTES.LIVE_MONITORING, icon: 'Activity' },
+  { label: 'Fuel Consumption Report', path: ROUTES.MOVING_FUEL, icon: 'Truck' },
   { label: 'Daily Fuel Report', path: ROUTES.DAILY_REPORT, icon: 'CalendarDays' },
   { label: 'Monthly Fuel Report', path: ROUTES.MONTHLY_REPORT, icon: 'CalendarRange' },
   { label: 'Annual Fuel Report', path: ROUTES.ANNUAL_REPORT, icon: 'CalendarCheck' },
-  { label: 'Idle Object Fuel', path: ROUTES.IDLE_FUEL, icon: 'PauseCircle' },
-  { label: 'Moving Object Fuel', path: ROUTES.MOVING_FUEL, icon: 'Truck' },
-  { label: 'Live Monitoring', path: ROUTES.LIVE_MONITORING, icon: 'Activity' },
   { label: 'Alerts', path: ROUTES.ALERTS, icon: 'Bell' },
-  { label: 'Object Register', path: ROUTES.OBJECT_REGISTER, icon: 'ClipboardList' },
+  { label: 'Cost Analysis', path: ROUTES.COST_ANALYSIS, icon: 'Banknote' },
+  { label: 'Refuel Report', path: ROUTES.REFUEL_REPORT, icon: 'Fuel' },
+  { label: 'Leak Report', path: ROUTES.LEAK_REPORT, icon: 'AlertTriangle' },
 ] as const;
 
 export type NavItem = (typeof NAV_ITEMS)[number];

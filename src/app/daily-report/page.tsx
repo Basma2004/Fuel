@@ -3,7 +3,7 @@ import { DailyReportView } from '@/components/reports/DailyReportView';
 
 export const metadata: Metadata = {
   title: 'Daily Fuel Report | AWA Fuel Analytics',
-  description: 'End-of-day fleet fuel logs, driving fuel, idle burn waste, and station receipts',
+  description: 'Trip-based daily fuel analytics (completed trips only) with distance, fuel rate, refuels, leaks, and EGP spend',
 };
 
 export default function DailyReportPage() {

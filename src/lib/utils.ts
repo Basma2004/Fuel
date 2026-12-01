@@ -26,14 +26,31 @@ export function formatCurrency(value: number, decimals: number = 0): string {
 }
 
 /**
- * Formats a number with Indian locale comma separators.
- * Example: formatNumber(91246) => "91,246", formatNumber(145000) => "1,45,000"
+ * Formats a numeric value in Egyptian Pounds (EGP).
+ * Example: formatEgp(2865430) => "EGP 2,865,430"
+ */
+export function formatEgp(value: number, decimals: number = 0): string {
+  if (!Number.isFinite(value)) {
+    return 'EGP 0';
+  }
+  const isNegative = value < 0;
+  const formatted = new Intl.NumberFormat('en-US', {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  }).format(Math.abs(value));
+
+  return isNegative ? `-EGP ${formatted}` : `EGP ${formatted}`;
+}
+
+/**
+ * Formats a number with standard comma separators.
+ * Example: formatNumber(91246) => "91,246", formatNumber(145000) => "145,000"
  */
 export function formatNumber(value: number, decimals?: number): string {
   if (!Number.isFinite(value)) {
     return '0';
   }
-  return new Intl.NumberFormat('en-IN', {
+  return new Intl.NumberFormat('en-US', {
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals ?? 2,
   }).format(value);

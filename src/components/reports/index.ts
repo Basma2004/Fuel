@@ -1,5 +1,12 @@
 export { ReportPageLayout, type ReportPageLayoutProps } from './ReportPageLayout';
+export {
+  ReportSummaryStrip,
+  type ReportSummaryStripProps,
+  type ReportMetricsSummary,
+} from './ReportSummaryStrip';
 export { TrendSparkline, type TrendSparklineProps } from './TrendSparkline';
 export { DailyReportView } from './DailyReportView';
 export { MonthlyReportView } from './MonthlyReportView';
 export { AnnualReportView } from './AnnualReportView';
+export { RefuelReportView } from './RefuelReportView';
+export { LeakReportView } from './LeakReportView';

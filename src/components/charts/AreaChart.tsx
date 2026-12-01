@@ -15,12 +15,22 @@ import type { TimeSeriesDataPoint } from '@/types';
 import { formatCurrency, formatNumber } from '@/lib/utils';
 import { ChartCard } from './ChartCard';
 
+export type AreaChartValueType =
+  | 'liters'
+  | 'currency'
+  | 'hours'
+  | 'km'
+  | 'kmPerL'
+  | 'lPer100km';
+
 export interface AreaChartProps {
   title: string;
   subtitle?: string;
   data: TimeSeriesDataPoint[];
   color?: string;
-  valueType?: 'liters' | 'currency';
+  valueType?: AreaChartValueType;
+  aggregation?: 'sum' | 'average';
+  showTimeframeToggle?: boolean;
   loading?: boolean;
   className?: string;
 }
@@ -37,14 +47,21 @@ interface CustomTooltipProps {
     value?: number;
     payload?: ChartPoint;
   }>;
-  valueType: 'liters' | 'currency';
+  valueType: AreaChartValueType;
   color: string;
+}
+
+function isDateTimeString(raw: string): boolean {
+  return raw.includes('T');
 }
 
 function formatDateLabel(isoDate: string): string {
   try {
     const parsed = parseISO(isoDate);
     if (!isValid(parsed)) return isoDate;
+    if (isDateTimeString(isoDate)) {
+      return format(parsed, 'HH:mm');
+    }
     return format(parsed, 'MMM d');
   } catch {
     return isoDate;
@@ -55,20 +72,64 @@ function formatFullDateLabel(isoDate: string): string {
   try {
     const parsed = parseISO(isoDate);
     if (!isValid(parsed)) return isoDate;
+    if (isDateTimeString(isoDate)) {
+      return format(parsed, 'dd MMM yyyy, hh:mm a');
+    }
     return format(parsed, 'dd MMM yyyy');
   } catch {
     return isoDate;
   }
 }
 
-function formatYAxisTick(value: number, valueType: 'liters' | 'currency'): string {
+function formatYAxisTick(value: number, valueType: AreaChartValueType): string {
   if (valueType === 'currency') {
     if (value >= 100000) return `₹${(value / 100000).toFixed(1)}L`;
     if (value >= 1000) return `₹${Math.round(value / 1000)}k`;
     return `₹${value}`;
   }
+  if (valueType === 'kmPerL' || valueType === 'lPer100km') {
+    return Number.isInteger(value) ? String(value) : value.toFixed(1);
+  }
+  if (valueType === 'hours') {
+    if (value >= 1000) return `${(value / 1000).toFixed(1)}k`;
+    return `${Math.round(value)}h`;
+  }
   if (value >= 1000) return `${(value / 1000).toFixed(1)}k`;
-  return String(value);
+  return String(Math.round(value));
+}
+
+function formatValueWithUnit(value: number, valueType: AreaChartValueType): string {
+  switch (valueType) {
+    case 'currency':
+      return formatCurrency(value);
+    case 'liters':
+      return `${formatNumber(value)} Ltr`;
+    case 'hours':
+      return `${formatNumber(value, 1)} hrs`;
+    case 'km':
+      return `${formatNumber(value, 0)} km`;
+    case 'kmPerL':
+      return `${value.toFixed(2)} km/L`;
+    case 'lPer100km':
+      return `${value.toFixed(2)} L/100km`;
+  }
+}
+
+function getMetricColumnHeading(valueType: AreaChartValueType): string {
+  switch (valueType) {
+    case 'currency':
+      return 'Cost (INR)';
+    case 'liters':
+      return 'Volume (Liters)';
+    case 'hours':
+      return 'Operating Hours';
+    case 'km':
+      return 'Distance (km)';
+    case 'kmPerL':
+      return 'Fuel Rate (km/L)';
+    case 'lPer100km':
+      return 'Fuel Rate (L/100km)';
+  }
 }
 
 function AreaTooltip({ active, payload, valueType, color }: CustomTooltipProps) {
@@ -76,15 +137,14 @@ function AreaTooltip({ active, payload, valueType, color }: CustomTooltipProps) 
 
   const point = payload[0];
   const rawVal = Number(point.value ?? 0);
-  const formatted =
-    valueType === 'currency' ? formatCurrency(rawVal) : `${formatNumber(rawVal)} Ltr`;
+  const formatted = formatValueWithUnit(rawVal, valueType);
 
   return (
     <div className="rounded-xl border border-line bg-white px-3.5 py-2.5 shadow-panel">
       <p className="text-xs font-medium text-ink-muted">{point.payload?.fullLabel}</p>
       <div className="mt-1 flex items-center gap-2">
         <span
-          className="h-2.5 w-2.5 rounded-full shrink-0"
+          className="h-2.5 w-2.5 shrink-0 rounded-full"
           style={{ backgroundColor: color }}
           aria-hidden="true"
         />
@@ -105,6 +165,8 @@ export function AreaChart({
   data,
   color = '#2A7EBD',
   valueType = 'liters',
+  aggregation,
+  showTimeframeToggle = true,
   loading = false,
   className,
 }: AreaChartProps) {
@@ -112,8 +174,12 @@ export function AreaChart({
   const rawId = useId();
   const gradientId = `area-grad-${rawId.replace(/:/g, '')}`;
 
+  const effectiveAggregation: 'sum' | 'average' =
+    aggregation ??
+    (valueType === 'kmPerL' || valueType === 'lPer100km' ? 'average' : 'sum');
+
   const chartData = useMemo<ChartPoint[]>(() => {
-    if (timeframe === 'daily') {
+    if (!showTimeframeToggle || timeframe === 'daily') {
       return data.map((point) => ({
         label: formatDateLabel(point.date),
         fullLabel: formatFullDateLabel(point.date),
@@ -121,32 +187,51 @@ export function AreaChart({
       }));
     }
 
-    // Aggregate into weekly buckets (7-day chunks)
+    if (data.length === 0) return [];
+
+    // Aggregate into weekly / grouped buckets
+    const isIntraday = isDateTimeString(data[0].date);
+    const bucketSize = isIntraday ? Math.max(2, Math.ceil(data.length / 4)) : 7;
     const buckets: ChartPoint[] = [];
-    for (let i = 0; i < data.length; i += 7) {
-      const slice = data.slice(i, i + 7);
+
+    for (let i = 0; i < data.length; i += bucketSize) {
+      const slice = data.slice(i, i + bucketSize);
       const sum = slice.reduce((acc, item) => acc + item.value, 0);
-      const weekNum = Math.floor(i / 7) + 1;
+      const aggregated =
+        effectiveAggregation === 'average'
+          ? Number((sum / slice.length).toFixed(2))
+          : valueType === 'hours'
+            ? Number(sum.toFixed(1))
+            : Math.round(sum);
+
+      const groupNum = Math.floor(i / bucketSize) + 1;
       const startLabel = formatDateLabel(slice[0].date);
       const endLabel = formatDateLabel(slice[slice.length - 1].date);
+
       buckets.push({
-        label: `Week ${weekNum}`,
-        fullLabel: `Week ${weekNum} (${startLabel} – ${endLabel})`,
-        value: Math.round(sum),
+        label: isIntraday ? `${startLabel}–${endLabel}` : `Week ${groupNum}`,
+        fullLabel: isIntraday
+          ? `${formatFullDateLabel(slice[0].date)} – ${formatDateLabel(slice[slice.length - 1].date)}`
+          : `Week ${groupNum} (${startLabel} – ${endLabel})`,
+        value: aggregated,
       });
     }
     return buckets;
-  }, [data, timeframe]);
+  }, [data, timeframe, showTimeframeToggle, effectiveAggregation, valueType]);
 
   return (
     <ChartCard
       title={title}
       subtitle={subtitle}
-      tabs={TIMEFRAME_TABS}
-      activeTab={timeframe}
-      onTabChange={(key) => setTimeframe(key === 'weekly' ? 'weekly' : 'daily')}
+      tabs={showTimeframeToggle ? TIMEFRAME_TABS : undefined}
+      activeTab={showTimeframeToggle ? timeframe : undefined}
+      onTabChange={
+        showTimeframeToggle
+          ? (key) => setTimeframe(key === 'weekly' ? 'weekly' : 'daily')
+          : undefined
+      }
       loading={loading}
-      ariaLabel={`${title} (${timeframe} view)`}
+      ariaLabel={showTimeframeToggle ? `${title} (${timeframe} view)` : title}
       className={className}
     >
       <ResponsiveContainer width="100%" height={290}>
@@ -191,18 +276,14 @@ export function AreaChart({
         <thead>
           <tr>
             <th scope="col">Period</th>
-            <th scope="col">{valueType === 'currency' ? 'Cost (INR)' : 'Volume (Liters)'}</th>
+            <th scope="col">{getMetricColumnHeading(valueType)}</th>
           </tr>
         </thead>
         <tbody>
           {chartData.map((point) => (
             <tr key={point.fullLabel}>
               <td>{point.fullLabel}</td>
-              <td>
-                {valueType === 'currency'
-                  ? formatCurrency(point.value)
-                  : `${formatNumber(point.value)} Ltr`}
-              </td>
+              <td>{formatValueWithUnit(point.value, valueType)}</td>
             </tr>
           ))}
         </tbody>

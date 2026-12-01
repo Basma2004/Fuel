@@ -3,7 +3,7 @@ import { MonthlyReportView } from '@/components/reports/MonthlyReportView';
 
 export const metadata: Metadata = {
   title: 'Monthly Fuel Report | AWA Fuel Analytics',
-  description: '30-day fleet fuel usage, mileage benchmarks, refuel/leak flags, and billing totals',
+  description: 'Trip-based monthly fuel analytics (completed trips only) with distance, fuel rate, refuels, leaks, and EGP spend',
 };
 
 export default function MonthlyReportPage() {

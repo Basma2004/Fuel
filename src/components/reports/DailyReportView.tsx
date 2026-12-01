@@ -2,11 +2,11 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { format, isValid, parseISO } from 'date-fns';
-import { Receipt, Search } from 'lucide-react';
+import { AlertTriangle, Calendar, Clock, Receipt, RotateCcw, Search } from 'lucide-react';
 import {
   Badge,
+  Button,
   DataTable,
-  DateRangePicker,
   ErrorState,
   Input,
   Pagination,
@@ -16,12 +16,21 @@ import {
 } from '@/components/ui';
 import { useExport, type ExportColumn } from '@/hooks/useExport';
 import { useSimulatedFetch } from '@/hooks/useSimulatedFetch';
-import { formatCurrency, formatNumber } from '@/lib/utils';
+import { formatEgp, formatNumber } from '@/lib/utils';
 import { api } from '@/services/api';
 import type { DailyReportRow } from '@/types';
 import { ReportPageLayout } from './ReportPageLayout';
+import { ReportSummaryStrip } from './ReportSummaryStrip';
 
 const PAGE_SIZE = 15;
+
+const VEHICLE_GROUP_OPTIONS = [
+  { value: 'all', label: 'All Vehicle Groups' },
+  { value: 'Heavy Vehicles', label: 'Heavy Vehicles' },
+  { value: 'Light Vehicles', label: 'Light Vehicles' },
+  { value: 'Group A', label: 'Group A' },
+  { value: 'Group B', label: 'Group B' },
+];
 
 function formatReportDate(isoDate: string): string {
   try {
@@ -34,54 +43,91 @@ function formatReportDate(isoDate: string): string {
 }
 
 const EXPORT_COLUMNS: ExportColumn<DailyReportRow>[] = [
-  { key: 'index', header: '#' },
-  { key: 'date', header: 'Date' },
-  { key: 'name', header: 'Vehicle Name' },
-  { key: 'deviceId', header: 'Device ID' },
-  { key: 'runPer100km', header: 'Run/100km (hrs)' },
-  { key: 'fuelPer100km', header: 'Fuel/100km (Ltr)' },
-  { key: 'mileage', header: 'Mileage (km)' },
-  { key: 'totalDrivingFuel', header: 'Driving Fuel (Ltr)' },
-  { key: 'idleFuel', header: 'Idle Fuel (Ltr)' },
-  { key: 'idleHours', header: 'Idle Hours' },
-  { key: 'cost', header: 'Cost (INR)' },
+  { key: 'tripId', header: 'Trip ID' },
+  { key: 'date', header: 'Day' },
+  { key: 'startTime', header: 'Start Time' },
+  { key: 'endTime', header: 'End Time' },
+  { key: 'name', header: 'Vehicle' },
+  { key: 'fleetGroup', header: 'Vehicle Group' },
+  { key: 'totalDistance', header: 'Total Distance (km)' },
+  {
+    key: 'fuelRateKmPerL',
+    header: 'Fuel Rate (km/L)',
+    format: (val) => Number(val).toFixed(2),
+  },
+  { key: 'refuelCount', header: 'Refueling Count' },
+  {
+    key: 'totalRefueledLiters',
+    header: 'Total Refueled Amount (Liters)',
+    format: (val) => Number(val).toFixed(1),
+  },
+  {
+    key: 'leakedLiters',
+    header: 'Fuel Leak (Liters)',
+    format: (val) => Number(val).toFixed(1),
+  },
+  { key: 'leakEvents', header: 'Fuel Leak Events' },
+  { key: 'totalSpendEgp', header: 'Total Spend (EGP)' },
   { key: 'invoiceRef', header: 'Invoice Ref' },
 ];
 
 export function DailyReportView() {
-  const [dateRange, setDateRange] = useState({ start: '2025-05-01', end: '2025-05-31' });
+  const [selectedDay, setSelectedDay] = useState('2025-05-31');
+  const [selectedGroup, setSelectedGroup] = useState('all');
   const [selectedVehicle, setSelectedVehicle] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
 
   const { data, loading, error, refetch } = useSimulatedFetch(() => api.getDailyReport(), []);
 
+  // Completed trips for the selected single day
+  const dayTrips = useMemo(() => {
+    return (data ?? []).filter((row) => !selectedDay || row.date === selectedDay);
+  }, [data, selectedDay]);
+
   const vehicleOptions = useMemo(() => {
-    const names = Array.from(new Set((data ?? []).map((row) => row.name))).sort();
+    const pool =
+      selectedGroup === 'all'
+        ? (data ?? [])
+        : (data ?? []).filter((row) => row.fleetGroup === selectedGroup);
+    const names = Array.from(new Set(pool.map((row) => row.name))).sort();
     return [
-      { value: 'all', label: 'All Vehicles' },
+      {
+        value: 'all',
+        label: selectedGroup === 'all' ? 'All Vehicles' : `All in ${selectedGroup}`,
+      },
       ...names.map((name) => ({ value: name, label: name })),
     ];
-  }, [data]);
+  }, [data, selectedGroup]);
 
   const filteredRows = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return (data ?? []).filter((row) => {
-      if (row.date < dateRange.start || row.date > dateRange.end) return false;
+    return dayTrips.filter((row) => {
+      if (selectedGroup !== 'all' && row.fleetGroup !== selectedGroup) return false;
       if (selectedVehicle !== 'all' && row.name !== selectedVehicle) return false;
       if (q) {
+        const matchesTrip = row.tripId.toLowerCase().includes(q);
         const matchesName = row.name.toLowerCase().includes(q);
+        const matchesGroup = row.fleetGroup.toLowerCase().includes(q);
         const matchesDevice = row.deviceId.toLowerCase().includes(q);
         const matchesInvoice = row.invoiceRef.toLowerCase().includes(q);
-        if (!matchesName && !matchesDevice && !matchesInvoice) return false;
+        if (
+          !matchesTrip &&
+          !matchesName &&
+          !matchesGroup &&
+          !matchesDevice &&
+          !matchesInvoice
+        ) {
+          return false;
+        }
       }
       return true;
     });
-  }, [data, dateRange.start, dateRange.end, selectedVehicle, searchQuery]);
+  }, [dayTrips, selectedGroup, selectedVehicle, searchQuery]);
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [dateRange.start, dateRange.end, selectedVehicle, searchQuery]);
+  }, [selectedDay, selectedGroup, selectedVehicle, searchQuery]);
 
   const totalPages = Math.max(1, Math.ceil(filteredRows.length / PAGE_SIZE));
   const paginatedRows = useMemo(() => {
@@ -89,106 +135,158 @@ export function DailyReportView() {
     return filteredRows.slice(startIdx, startIdx + PAGE_SIZE);
   }, [filteredRows, currentPage]);
 
-  const totals = useMemo(() => {
-    return filteredRows.reduce(
+  const summaryMetrics = useMemo(() => {
+    const totals = filteredRows.reduce(
       (acc, row) => ({
-        mileage: acc.mileage + row.mileage,
-        drivingFuel: acc.drivingFuel + row.totalDrivingFuel,
-        idleFuel: acc.idleFuel + row.idleFuel,
-        cost: acc.cost + row.cost,
+        totalDistance: acc.totalDistance + row.totalDistance,
+        fuelConsumedLiters: acc.fuelConsumedLiters + row.fuelConsumedLiters,
+        refuelCount: acc.refuelCount + row.refuelCount,
+        totalRefueledLiters: acc.totalRefueledLiters + row.totalRefueledLiters,
+        leakEvents: acc.leakEvents + row.leakEvents,
+        leakedLiters: acc.leakedLiters + row.leakedLiters,
+        totalSpendEgp: acc.totalSpendEgp + row.totalSpendEgp,
       }),
-      { mileage: 0, drivingFuel: 0, idleFuel: 0, cost: 0 }
+      {
+        totalDistance: 0,
+        fuelConsumedLiters: 0,
+        refuelCount: 0,
+        totalRefueledLiters: 0,
+        leakEvents: 0,
+        leakedLiters: 0,
+        totalSpendEgp: 0,
+      }
     );
+
+    const fuelRateKmPerL =
+      totals.fuelConsumedLiters > 0
+        ? totals.totalDistance / totals.fuelConsumedLiters
+        : 0;
+
+    return {
+      totalDistance: totals.totalDistance,
+      fuelRateKmPerL,
+      refuelCount: totals.refuelCount,
+      totalRefueledLiters: totals.totalRefueledLiters,
+      leakEvents: totals.leakEvents,
+      leakedLiters: totals.leakedLiters,
+      totalSpendEgp: totals.totalSpendEgp,
+    };
   }, [filteredRows]);
 
   const { exportCSV, exportJSON, exporting, exportedFormat } = useExport(
     filteredRows,
-    `daily-fuel-report-${dateRange.end}.csv`,
+    `daily-trips-fuel-report-${selectedDay || 'day'}.csv`,
     EXPORT_COLUMNS
   );
 
+  const handleGroupChange = (group: string) => {
+    setSelectedGroup(group);
+    setSelectedVehicle('all');
+  };
+
+  const handleResetFilters = () => {
+    setSelectedGroup('all');
+    setSelectedVehicle('all');
+    setSearchQuery('');
+  };
+
+  const hasActiveScope =
+    selectedGroup !== 'all' || selectedVehicle !== 'all' || searchQuery.trim() !== '';
+
   const columns = useMemo<DataTableColumn<DailyReportRow>[]>(
     () => [
-      { key: 'index', header: '#', width: '52px', align: 'center' },
       {
-        key: 'date',
-        header: 'Date',
+        key: 'tripId',
+        header: 'Trip',
         sortable: true,
-        render: (val) => <span className="text-ink-muted">{formatReportDate(String(val))}</span>,
+        render: (val, row) => (
+          <div>
+            <span className="font-mono text-xs font-semibold text-ocean-strong">
+              {String(val)}
+            </span>
+            <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] text-ink-muted">
+              <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
+              <span>
+                {row.startTime} – {row.endTime}
+              </span>
+            </p>
+          </div>
+        ),
       },
       {
         key: 'name',
-        header: 'Vehicle Name',
+        header: 'Vehicle',
         sortable: true,
         render: (val) => (
           <span className="font-mono text-xs font-semibold text-ink">{String(val)}</span>
         ),
       },
       {
-        key: 'deviceId',
-        header: 'Device ID',
-        render: (val) => <span className="font-mono text-xs text-ink-muted">{String(val)}</span>,
+        key: 'fleetGroup',
+        header: 'Vehicle Group',
+        sortable: true,
+        render: (val) => (
+          <Badge variant="neutral" size="sm">
+            {String(val)}
+          </Badge>
+        ),
       },
       {
-        key: 'runPer100km',
-        header: 'Run/100km',
+        key: 'totalDistance',
+        header: 'Total Distance (km)',
         align: 'right',
         sortable: true,
-        render: (val) => `${Number(val).toFixed(2)} hrs`,
+        render: (val) => `${formatNumber(Number(val), 0)} km`,
       },
       {
-        key: 'fuelPer100km',
-        header: 'Fuel/100km',
-        align: 'right',
-        sortable: true,
-        render: (val) => `${Number(val).toFixed(1)} Ltr`,
-      },
-      {
-        key: 'mileage',
-        header: 'Mileage (km)',
-        align: 'right',
-        sortable: true,
-        render: (val) => formatNumber(Number(val)),
-      },
-      {
-        key: 'totalDrivingFuel',
-        header: 'Driving Fuel',
-        align: 'right',
-        sortable: true,
-        render: (val) => `${Number(val).toFixed(1)} Ltr`,
-      },
-      {
-        key: 'idleFuel',
-        header: '+ Idle Fuel',
-        align: 'right',
-        sortable: true,
-        render: (val) => {
-          const idle = Number(val);
-          return (
-            <span
-              className={
-                idle > 5 ? 'font-semibold text-warning-dark' : 'text-ink'
-              }
-            >
-              {idle.toFixed(1)} Ltr
-            </span>
-          );
-        },
-      },
-      {
-        key: 'idleHours',
-        header: 'Idle Hours',
-        align: 'right',
-        sortable: true,
-        render: (val) => `${Number(val).toFixed(1)} hrs`,
-      },
-      {
-        key: 'cost',
-        header: '+ Cost (₹)',
+        key: 'fuelRateKmPerL',
+        header: 'Fuel Rate (km/L)',
         align: 'right',
         sortable: true,
         render: (val) => (
-          <span className="font-semibold text-ink">{formatCurrency(Number(val))}</span>
+          <span className="font-semibold text-success-dark">
+            {Number(val).toFixed(2)} km/L
+          </span>
+        ),
+      },
+      {
+        key: 'refuelCount',
+        header: 'Refueling Count',
+        align: 'right',
+        sortable: true,
+        render: (val) => formatNumber(Number(val), 0),
+      },
+      {
+        key: 'totalRefueledLiters',
+        header: 'Total Refueled (Ltr)',
+        align: 'right',
+        sortable: true,
+        render: (val) => `${formatNumber(Number(val), 1)} Ltr`,
+      },
+      {
+        key: 'leakedLiters',
+        header: 'Fuel Leak',
+        align: 'right',
+        sortable: true,
+        render: (val, row) => {
+          const liters = Number(val);
+          if (row.leakEvents > 0 || liters > 0) {
+            return (
+              <Badge variant="danger" size="sm" icon={<AlertTriangle className="h-3 w-3" />}>
+                {formatNumber(liters, 1)} Ltr ({row.leakEvents})
+              </Badge>
+            );
+          }
+          return <span className="text-ink-muted">0 Ltr</span>;
+        },
+      },
+      {
+        key: 'totalSpendEgp',
+        header: 'Total Spend (EGP)',
+        align: 'right',
+        sortable: true,
+        render: (val) => (
+          <span className="font-semibold text-ink">{formatEgp(Number(val))}</span>
         ),
       },
       {
@@ -206,63 +304,70 @@ export function DailyReportView() {
 
   return (
     <ReportPageLayout
-      title="Daily Fuel Report / Details"
-      subtitle="End-of-day fleet fuel logs covering transit burn, stationary idle waste, and station receipts."
+      title="Daily Fuel Report"
+      subtitle="Trip-by-trip daily analytics — each row represents a single completed trip, filtered by day, vehicle group, or specific vehicle."
       onExport={exportCSV}
       onExportJSON={exportJSON}
       exporting={exporting}
       exportedFormat={exportedFormat}
       exportDisabled={loading || filteredRows.length === 0}
       mlBadge
-      mlBadgeTooltip="Feeds daily efficiency & idle-waste anomaly detection ML models"
+      mlBadgeTooltip="Feeds daily completed-trip efficiency & leak detection ML models"
       summaryStats={
-        !loading && !error ? (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="rounded-card border border-line/80 bg-white px-4 py-3 shadow-card">
-              <p className="text-xs text-ink-muted">Total Distance</p>
-              <p className="mt-1 text-lg font-bold text-ink">{formatNumber(totals.mileage)} km</p>
-            </div>
-            <div className="rounded-card border border-line/80 bg-white px-4 py-3 shadow-card">
-              <p className="text-xs text-ink-muted">Driving Fuel</p>
-              <p className="mt-1 text-lg font-bold text-ocean-strong">
-                {formatNumber(totals.drivingFuel, 1)} Ltr
-              </p>
-            </div>
-            <div className="rounded-card border border-line/80 bg-white px-4 py-3 shadow-card">
-              <p className="text-xs text-ink-muted">Idle Fuel Waste</p>
-              <p className="mt-1 text-lg font-bold text-warning-dark">
-                {formatNumber(totals.idleFuel, 1)} Ltr
-              </p>
-            </div>
-            <div className="rounded-card border border-line/80 bg-white px-4 py-3 shadow-card">
-              <p className="text-xs text-ink-muted">Total Spend</p>
-              <p className="mt-1 text-lg font-bold text-ink">{formatCurrency(totals.cost)}</p>
-            </div>
-          </div>
-        ) : undefined
+        !loading && !error ? <ReportSummaryStrip metrics={summaryMetrics} /> : undefined
       }
       filterControls={
         <>
-          <DateRangePicker
-            startDate={dateRange.start}
-            endDate={dateRange.end}
-            onChange={(start, end) => setDateRange({ start, end })}
-          />
+          {/* Day-only Picker */}
+          <label className="inline-flex h-10 items-center gap-2 rounded-xl border border-line bg-white px-3 text-sm font-medium text-ink shadow-sm transition-colors hover:border-slate focus-within:border-ocean focus-within:ring-2 focus-within:ring-ocean/20">
+            <Calendar className="h-4 w-4 shrink-0 text-ocean-strong" aria-hidden="true" />
+            <span className="sr-only">Filter by Day</span>
+            <input
+              type="date"
+              aria-label="Filter by Day"
+              value={selectedDay}
+              onChange={(e) => setSelectedDay(e.target.value)}
+              className="bg-transparent text-sm font-medium text-ink focus:outline-none"
+            />
+          </label>
+
+          {/* Vehicle Group Filter */}
           <Select
-            aria-label="Filter by vehicle"
+            aria-label="Filter by vehicle group"
+            value={selectedGroup}
+            onChange={(e) => handleGroupChange(e.target.value)}
+            options={VEHICLE_GROUP_OPTIONS}
+            wrapperClassName="w-full sm:w-48"
+          />
+
+          {/* Specific Vehicle Filter */}
+          <Select
+            aria-label="Filter by specific vehicle"
             value={selectedVehicle}
             onChange={(e) => setSelectedVehicle(e.target.value)}
             options={vehicleOptions}
             wrapperClassName="w-full sm:w-44"
           />
+
           <Input
-            aria-label="Search daily report"
-            placeholder="Search vehicle, IMEI, invoice..."
+            aria-label="Search daily trips"
+            placeholder="Search trip ID, vehicle, invoice..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             leftIcon={<Search className="h-4 w-4" />}
-            wrapperClassName="w-full sm:w-60"
+            wrapperClassName="w-full sm:w-56"
           />
+
+          {hasActiveScope ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleResetFilters}
+              leftIcon={<RotateCcw className="h-3.5 w-3.5" />}
+            >
+              Reset
+            </Button>
+          ) : null}
         </>
       }
       pagination={
@@ -291,9 +396,9 @@ export function DailyReportView() {
         <DataTable
           columns={columns}
           data={paginatedRows}
-          rowKey={(row) => `${row.index}-${row.deviceId}-${row.date}`}
-          caption="Daily fleet fuel report logs"
-          emptyMessage="No daily fuel logs match your current filters."
+          rowKey={(row) => row.tripId}
+          caption={`Completed trips for ${formatReportDate(selectedDay)}`}
+          emptyMessage={`No completed trips logged for ${formatReportDate(selectedDay)}. Try selecting a day between May 28 and May 31, 2025.`}
         />
       )}
     </ReportPageLayout>

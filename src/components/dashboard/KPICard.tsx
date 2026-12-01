@@ -11,6 +11,7 @@ export interface KPICardProps {
   subtitle: string;
   iconContainerClassName?: string;
   positiveIsGood?: boolean;
+  compact?: boolean;
   className?: string;
 }
 
@@ -23,6 +24,7 @@ export function KPICard({
   subtitle,
   iconContainerClassName = 'bg-primary-50 text-ocean-strong',
   positiveIsGood = true,
+  compact = false,
   className,
 }: KPICardProps) {
   const isFavorable =
@@ -42,16 +44,18 @@ export function KPICard({
   return (
     <div
       className={cn(
-        'group flex flex-col justify-between rounded-card border border-line/80 bg-white p-5 shadow-card transition-all duration-200 hover:shadow-card-hover',
+        'group flex min-w-0 flex-col justify-between rounded-card border border-line/80 bg-white shadow-card transition-all duration-200 hover:shadow-card-hover',
+        compact ? 'p-4' : 'p-5',
         className
       )}
     >
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex items-start justify-between gap-2.5">
         <p className="text-xs font-medium uppercase tracking-wide text-ink-muted">{title}</p>
         <div
           aria-hidden="true"
           className={cn(
-            'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-transform duration-200 group-hover:scale-105',
+            'flex shrink-0 items-center justify-center rounded-xl transition-transform duration-200 group-hover:scale-105',
+            compact ? 'h-9 w-9' : 'h-10 w-10',
             iconContainerClassName
           )}
         >
@@ -59,11 +63,11 @@ export function KPICard({
         </div>
       </div>
 
-      <div className="mt-3">
-        <p className="text-2xl font-bold tracking-tight text-ink">{value}</p>
+      <div className={cn(compact ? 'mt-2.5' : 'mt-3')}>
+        <p className="text-xl font-bold tracking-tight text-ink 2xl:text-2xl">{value}</p>
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center gap-2">
+      <div className={cn('flex flex-wrap items-center gap-2', compact ? 'mt-2.5' : 'mt-3')}>
         <span
           className={cn(
             'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold',

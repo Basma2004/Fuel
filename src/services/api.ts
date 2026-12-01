@@ -9,21 +9,27 @@ import movingFuelRaw from '@/mockData/movingFuel.json';
 import liveMonitoringRaw from '@/mockData/liveMonitoring.json';
 import alertsRaw from '@/mockData/alerts.json';
 import objectRegisterRaw from '@/mockData/objectRegister.json';
+import costAnalysisRaw from '@/mockData/costAnalysis.json';
+import refuelReportRaw from '@/mockData/refuelReport.json';
+import leakReportRaw from '@/mockData/leakReport.json';
 import type {
   AbnormalAlert,
   AlertItem,
   AlertsMockFile,
   AnnualReportRow,
   ChartsData,
+  CostAnalysisData,
   DailyReportRow,
   FilterState,
   FuelTankConfig,
   IdleFuelData,
   KPICard,
+  LeakIncidentRow,
   LiveMonitoringData,
   MonthlyReportRow,
   MovingFuelData,
   ObjectRegisterMockFile,
+  RefuelEventRow,
   VehicleProfile,
   VehicleSummary,
 } from '@/types';
@@ -140,47 +146,112 @@ export const api = {
     return fetchFromApi<AbnormalAlert[]>(`/alerts/abnormal${buildQueryString(filters)}`);
   },
 
-  // ---- Reports ----
-  async getDailyReport(filters?: Partial<FilterState>): Promise<DailyReportRow[]> {
+  // ---- Reports (Trip-Based: completed trips only) ----
+  async getDailyReport(filters?: {
+    day?: string;
+    monthPrefix?: string;
+    vehicleGroup?: string;
+    vehicleNo?: string;
+  }): Promise<DailyReportRow[]> {
     if (API_CONFIG.USE_MOCK) {
       await simulateDelay();
-      let rows = (dailyReportRaw as DailyReportRow[]).map((r) => ({ ...r }));
-      if (filters?.dateRange?.start && filters?.dateRange?.end) {
-        const { start, end } = filters.dateRange;
-        rows = rows.filter((r) => r.date >= start && r.date <= end);
+      // Trip-based rule: only log and include analytical data once a trip is completed
+      let rows = (dailyReportRaw as DailyReportRow[])
+        .filter((r) => r.tripStatus === 'completed')
+        .map((r) => ({ ...r }));
+      if (filters?.day) {
+        rows = rows.filter((r) => r.date === filters.day);
+      }
+      if (filters?.monthPrefix) {
+        rows = rows.filter((r) => r.date.startsWith(filters.monthPrefix!));
       }
       if (filters?.vehicleGroup && filters.vehicleGroup !== 'all') {
         rows = rows.filter((r) => r.fleetGroup === filters.vehicleGroup);
       }
-      if (filters?.customFilter === 'idle_gt_2hrs') {
-        rows = rows.filter((r) => r.idleHours > 2);
+      if (filters?.vehicleNo && filters.vehicleNo !== 'all') {
+        rows = rows.filter((r) => r.name === filters.vehicleNo);
       }
       return rows;
     }
-    return fetchFromApi<DailyReportRow[]>(`/reports/daily${buildQueryString(filters)}`);
+    const query = new URLSearchParams({ completedOnly: 'true' });
+    if (filters?.day) query.set('day', filters.day);
+    if (filters?.monthPrefix) query.set('month', filters.monthPrefix);
+    if (filters?.vehicleGroup && filters.vehicleGroup !== 'all') {
+      query.set('vehicleGroup', filters.vehicleGroup);
+    }
+    if (filters?.vehicleNo && filters.vehicleNo !== 'all') {
+      query.set('vehicleNo', filters.vehicleNo);
+    }
+    return fetchFromApi<DailyReportRow[]>(`/reports/daily?${query.toString()}`);
   },
 
-  async getMonthlyReport(filters?: Partial<FilterState>): Promise<MonthlyReportRow[]> {
+  async getMonthlyReport(filters?: {
+    month?: string;
+    vehicleGroup?: string;
+    vehicleNo?: string;
+  }): Promise<MonthlyReportRow[]> {
     if (API_CONFIG.USE_MOCK) {
       await simulateDelay();
-      let rows = (monthlyReportRaw as MonthlyReportRow[]).map((r) => ({ ...r }));
+      // Trip-based rule: only log and include analytical data once a trip is completed
+      let rows = (monthlyReportRaw as MonthlyReportRow[])
+        .filter((r) => r.tripStatus === 'completed' && r.completedTrips > 0)
+        .map((r) => ({ ...r }));
+      if (filters?.month) {
+        rows = rows.filter((r) => r.month === filters.month);
+      }
       if (filters?.vehicleGroup && filters.vehicleGroup !== 'all') {
         rows = rows.filter((r) => r.fleetGroup === filters.vehicleGroup);
       }
+      if (filters?.vehicleNo && filters.vehicleNo !== 'all') {
+        rows = rows.filter((r) => r.name === filters.vehicleNo);
+      }
       return rows;
     }
-    return fetchFromApi<MonthlyReportRow[]>(`/reports/monthly${buildQueryString(filters)}`);
+    const query = new URLSearchParams({ completedOnly: 'true' });
+    if (filters?.month) query.set('month', filters.month);
+    if (filters?.vehicleGroup && filters.vehicleGroup !== 'all') {
+      query.set('vehicleGroup', filters.vehicleGroup);
+    }
+    if (filters?.vehicleNo && filters.vehicleNo !== 'all') {
+      query.set('vehicleNo', filters.vehicleNo);
+    }
+    return fetchFromApi<MonthlyReportRow[]>(`/reports/monthly?${query.toString()}`);
   },
 
-  async getAnnualReport(filters?: Partial<FilterState>): Promise<AnnualReportRow[]> {
+  async getAnnualReport(filters?: {
+    year?: string;
+    vehicleGroup?: string;
+    vehicleNo?: string;
+  }): Promise<AnnualReportRow[]> {
     if (API_CONFIG.USE_MOCK) {
       await simulateDelay();
-      return (annualReportRaw as AnnualReportRow[]).map((r) => ({
-        ...r,
-        monthlyTrend: [...r.monthlyTrend],
-      }));
+      // Trip-based rule: only log and include analytical data once a trip is completed
+      let rows = (annualReportRaw as AnnualReportRow[])
+        .filter((r) => r.tripStatus === 'completed' && r.completedTrips > 0)
+        .map((r) => ({
+          ...r,
+          monthlyTrend: [...r.monthlyTrend],
+        }));
+      if (filters?.year && filters.year !== 'all') {
+        rows = rows.filter((r) => String(r.year) === filters.year);
+      }
+      if (filters?.vehicleGroup && filters.vehicleGroup !== 'all') {
+        rows = rows.filter((r) => r.fleetGroup === filters.vehicleGroup);
+      }
+      if (filters?.vehicleNo && filters.vehicleNo !== 'all') {
+        rows = rows.filter((r) => r.objectId === filters.vehicleNo);
+      }
+      return rows;
     }
-    return fetchFromApi<AnnualReportRow[]>(`/reports/annual${buildQueryString(filters)}`);
+    const query = new URLSearchParams({ completedOnly: 'true' });
+    if (filters?.year && filters.year !== 'all') query.set('year', filters.year);
+    if (filters?.vehicleGroup && filters.vehicleGroup !== 'all') {
+      query.set('vehicleGroup', filters.vehicleGroup);
+    }
+    if (filters?.vehicleNo && filters.vehicleNo !== 'all') {
+      query.set('vehicleNo', filters.vehicleNo);
+    }
+    return fetchFromApi<AnnualReportRow[]>(`/reports/annual?${query.toString()}`);
   },
 
   // ---- Operational ----
@@ -208,7 +279,13 @@ export const api = {
     return fetchFromApi<MovingFuelData>(`/operational/moving-fuel${buildQueryString(filters)}`);
   },
 
-  async getLiveMonitoring(): Promise<LiveMonitoringData> {
+  async getLiveMonitoring(params?: {
+    date?: string;
+    time?: string;
+    vehicleGroup?: string;
+    vehicleNos?: string[];
+    status?: 'online' | 'offline';
+  }): Promise<LiveMonitoringData> {
     if (API_CONFIG.USE_MOCK) {
       await simulateDelay(350);
       const data = liveMonitoringRaw as LiveMonitoringData;
@@ -217,7 +294,22 @@ export const api = {
         vehicles: data.vehicles.map((v) => ({ ...v })),
       };
     }
-    return fetchFromApi<LiveMonitoringData>('/operational/live-monitoring');
+    const query = new URLSearchParams();
+    if (params?.date) query.set('date', params.date);
+    if (params?.time) query.set('time', params.time);
+    if (params?.vehicleGroup && params.vehicleGroup !== 'all') {
+      query.set('vehicleGroup', params.vehicleGroup);
+    }
+    if (params?.vehicleNos && params.vehicleNos.length > 0) {
+      query.set('vehicles', params.vehicleNos.join(','));
+    }
+    if (params?.status) {
+      query.set('status', params.status);
+    }
+    const qs = query.toString();
+    return fetchFromApi<LiveMonitoringData>(
+      `/operational/live-monitoring${qs ? `?${qs}` : ''}`
+    );
   },
 
   // ---- Alerts & Object Register ----
@@ -246,5 +338,110 @@ export const api = {
       }));
     }
     return fetchFromApi<FuelTankConfig[]>('/register/tank-configs');
+  },
+
+  // ---- Cost Analysis ----
+  async getCostAnalysis(filters?: {
+    period?: string;
+    vehicleGroup?: string;
+    vehicleNo?: string;
+  }): Promise<CostAnalysisData> {
+    if (API_CONFIG.USE_MOCK) {
+      await simulateDelay();
+      const data = costAnalysisRaw as CostAnalysisData;
+      return {
+        ...data,
+        monthlyTrends: data.monthlyTrends.map((m) => ({ ...m })),
+        vehicles: data.vehicles.map((v) => ({ ...v })),
+      };
+    }
+    const query = new URLSearchParams();
+    if (filters?.period && filters.period !== 'full_year') query.set('period', filters.period);
+    if (filters?.vehicleGroup && filters.vehicleGroup !== 'all') {
+      query.set('vehicleGroup', filters.vehicleGroup);
+    }
+    if (filters?.vehicleNo && filters.vehicleNo !== 'all') {
+      query.set('vehicleNo', filters.vehicleNo);
+    }
+    const qs = query.toString();
+    return fetchFromApi<CostAnalysisData>(`/cost-analysis${qs ? `?${qs}` : ''}`);
+  },
+
+  // ---- Refuel & Leak Reports ----
+  async getRefuelReport(filters?: {
+    startDate?: string;
+    endDate?: string;
+    vehicleGroup?: string;
+    vehicleNo?: string;
+  }): Promise<RefuelEventRow[]> {
+    if (API_CONFIG.USE_MOCK) {
+      await simulateDelay();
+      let rows = (refuelReportRaw as RefuelEventRow[]).map((r) => ({ ...r }));
+      if (filters?.startDate) {
+        rows = rows.filter((r) => r.date >= filters.startDate!);
+      }
+      if (filters?.endDate) {
+        rows = rows.filter((r) => r.date <= filters.endDate!);
+      }
+      if (filters?.vehicleGroup && filters.vehicleGroup !== 'all') {
+        rows = rows.filter((r) => r.fleetGroup === filters.vehicleGroup);
+      }
+      if (filters?.vehicleNo && filters.vehicleNo !== 'all') {
+        rows = rows.filter((r) => r.vehicleNo === filters.vehicleNo);
+      }
+      return rows;
+    }
+    const query = new URLSearchParams();
+    if (filters?.startDate) query.set('startDate', filters.startDate);
+    if (filters?.endDate) query.set('endDate', filters.endDate);
+    if (filters?.vehicleGroup && filters.vehicleGroup !== 'all') {
+      query.set('vehicleGroup', filters.vehicleGroup);
+    }
+    if (filters?.vehicleNo && filters.vehicleNo !== 'all') {
+      query.set('vehicleNo', filters.vehicleNo);
+    }
+    const qs = query.toString();
+    return fetchFromApi<RefuelEventRow[]>(`/reports/refuels${qs ? `?${qs}` : ''}`);
+  },
+
+  async getLeakReport(filters?: {
+    startDate?: string;
+    endDate?: string;
+    severity?: string;
+    vehicleGroup?: string;
+    vehicleNo?: string;
+  }): Promise<LeakIncidentRow[]> {
+    if (API_CONFIG.USE_MOCK) {
+      await simulateDelay();
+      let rows = (leakReportRaw as LeakIncidentRow[]).map((r) => ({ ...r }));
+      if (filters?.startDate) {
+        rows = rows.filter((r) => r.date >= filters.startDate!);
+      }
+      if (filters?.endDate) {
+        rows = rows.filter((r) => r.date <= filters.endDate!);
+      }
+      if (filters?.severity && filters.severity !== 'all') {
+        rows = rows.filter((r) => r.severity === filters.severity);
+      }
+      if (filters?.vehicleGroup && filters.vehicleGroup !== 'all') {
+        rows = rows.filter((r) => r.fleetGroup === filters.vehicleGroup);
+      }
+      if (filters?.vehicleNo && filters.vehicleNo !== 'all') {
+        rows = rows.filter((r) => r.vehicleNo === filters.vehicleNo);
+      }
+      return rows;
+    }
+    const query = new URLSearchParams();
+    if (filters?.startDate) query.set('startDate', filters.startDate);
+    if (filters?.endDate) query.set('endDate', filters.endDate);
+    if (filters?.severity && filters.severity !== 'all') query.set('severity', filters.severity);
+    if (filters?.vehicleGroup && filters.vehicleGroup !== 'all') {
+      query.set('vehicleGroup', filters.vehicleGroup);
+    }
+    if (filters?.vehicleNo && filters.vehicleNo !== 'all') {
+      query.set('vehicleNo', filters.vehicleNo);
+    }
+    const qs = query.toString();
+    return fetchFromApi<LeakIncidentRow[]>(`/reports/leaks${qs ? `?${qs}` : ''}`);
   },
 };

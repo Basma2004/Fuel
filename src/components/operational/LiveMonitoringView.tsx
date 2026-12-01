@@ -1,347 +1,442 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { format, formatDistance, formatDistanceToNow, isValid, parseISO } from 'date-fns';
 import {
+  Banknote,
+  Calendar,
   Clock,
-  Radio,
-  RefreshCw,
-  Search,
+  Droplets,
+  Fuel,
+  Gauge,
+  RotateCcw,
+  Route,
   Truck,
-  User,
-  Users,
-  Wifi,
-  WifiOff,
 } from 'lucide-react';
-import {
-  Badge,
-  Button,
-  EmptyState,
-  ErrorState,
-  Input,
-  ProgressBar,
-  Skeleton,
-  Tabs,
-  toast,
-} from '@/components/ui';
+import { KPICard } from '@/components/dashboard';
+import { Button, ErrorState, Skeleton } from '@/components/ui';
 import { useSimulatedFetch } from '@/hooks/useSimulatedFetch';
-import { API_CONFIG, api } from '@/services/api';
-import type { LiveVehicle } from '@/types';
+import { api } from '@/services/api';
+import type { KPICard as KPICardData } from '@/types';
+import {
+  VehicleScopeSelector,
+  type SelectableVehicle,
+  type VehicleScopeSelection,
+} from './VehicleScopeSelector';
 
-const AUTO_REFRESH_MS = 30_000;
-// Reference clock matching the mock snapshot so relative ping times read naturally ("2 minutes ago")
-const MOCK_SNAPSHOT_TIME = parseISO('2025-05-31T09:00:00Z');
-
-function formatLastPing(isoTimestamp: string): string {
-  try {
-    const parsed = parseISO(isoTimestamp);
-    if (!isValid(parsed)) return isoTimestamp;
-    if (API_CONFIG.USE_MOCK) {
-      return formatDistance(parsed, MOCK_SNAPSHOT_TIME, { addSuffix: true });
-    }
-    return formatDistanceToNow(parsed, { addSuffix: true });
-  } catch {
-    return isoTimestamp;
-  }
+interface LiveKPIVisual {
+  icon: React.ReactNode;
+  iconBg: string;
+  positiveIsGood: boolean;
 }
 
-type StatusFilter = 'all' | 'online' | 'offline' | 'low_fuel';
+const LIVE_KPI_VISUAL_MAP: Record<string, LiveKPIVisual> = {
+  'total-fuel-cost': {
+    icon: <Banknote className="h-5 w-5" />,
+    iconBg: 'bg-primary-50 text-ocean-strong',
+    positiveIsGood: false,
+  },
+  'total-fuel-consumption': {
+    icon: <Fuel className="h-5 w-5" />,
+    iconBg: 'bg-[#E6F4F5] text-turquoise-deep',
+    positiveIsGood: false,
+  },
+  'average-mileage': {
+    icon: <Gauge className="h-5 w-5" />,
+    iconBg: 'bg-success-light text-success-dark',
+    positiveIsGood: true,
+  },
+  'total-distance': {
+    icon: <Route className="h-5 w-5" />,
+    iconBg: 'bg-[#E8F4FA] text-ocean',
+    positiveIsGood: true,
+  },
+  'total-refuels': {
+    icon: <Droplets className="h-5 w-5" />,
+    iconBg: 'bg-[#ECEFFA] text-royal',
+    positiveIsGood: true,
+  },
+};
 
-function VehicleStatusCard({ vehicle }: { vehicle: LiveVehicle }) {
-  const isLowFuel = vehicle.tankPercentage < 20;
+function getCurrentDateAndTime(): { date: string; time: string } {
+  const now = new Date();
+  const pad = (value: number) => String(value).padStart(2, '0');
+  const date = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  const time = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+  return { date, time };
+}
 
-  return (
-    <article
-      aria-label={`Live telemetry for ${vehicle.vehicleNo}`}
-      className="flex flex-col justify-between rounded-card border border-line/80 bg-white p-4 shadow-card transition-all duration-200 hover:shadow-card-hover"
-    >
-      {/* Header: Vehicle No + Online/Offline badge */}
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
-          <span
-            aria-hidden="true"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary-50 text-ocean-strong"
-          >
-            <Truck className="h-4 w-4" />
-          </span>
-          <h3 className="truncate font-mono text-sm font-bold text-ink">
-            {vehicle.vehicleNo}
-          </h3>
-        </div>
+function formatEgp(value: number): string {
+  return `EGP ${new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(value)}`;
+}
 
-        {vehicle.isOnline ? (
-          <Badge variant="success" size="sm" dot pulse>
-            Online
-          </Badge>
-        ) : (
-          <Badge variant="danger" size="sm" dot>
-            Offline
-          </Badge>
-        )}
-      </div>
+function formatLiters(value: number): string {
+  return `${new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 }).format(value)} Ltr`;
+}
 
-      {/* Tank Level Progress */}
-      <div className="mt-4 rounded-xl bg-offwhite p-3">
-        <div className="mb-1.5 flex items-center justify-between text-xs">
-          <span className="font-medium text-ink-muted">Current Tank Level</span>
-          <span
-            className={
-              isLowFuel
-                ? 'font-bold text-danger-dark'
-                : vehicle.tankPercentage <= 50
-                  ? 'font-bold text-warning-dark'
-                  : 'font-bold text-success-dark'
-            }
-          >
-            {vehicle.tankPercentage}%
-          </span>
-        </div>
-
-        <ProgressBar
-          value={vehicle.currentTankLevel}
-          max={vehicle.tankCapacity}
-          color="auto"
-          size="md"
-          aria-label={`Tank level for ${vehicle.vehicleNo}: ${vehicle.tankPercentage}%`}
-        />
-
-        <p className="mt-1.5 text-right font-mono text-[11px] font-medium text-ink-muted">
-          {vehicle.currentTankLevel} / {vehicle.tankCapacity} L
-        </p>
-      </div>
-
-      {/* Driver & Last Ping */}
-      <div className="mt-3.5 space-y-1.5 border-t border-line/70 pt-3 text-xs">
-        <div className="flex items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1.5 text-ink-muted min-w-0">
-            <User className="h-3.5 w-3.5 shrink-0 text-slate" aria-hidden="true" />
-            <span className="truncate font-medium text-ink">{vehicle.assignedDriver}</span>
-          </span>
-          <span className="shrink-0 font-mono text-[11px] text-ink-muted">{vehicle.driverId}</span>
-        </div>
-
-        <div className="flex items-center justify-between gap-2 text-ink-muted">
-          <span className="inline-flex items-center gap-1.5">
-            <Clock className="h-3.5 w-3.5 shrink-0 text-slate" aria-hidden="true" />
-            <span>Last Ping</span>
-          </span>
-          <span className="font-medium text-ink">{formatLastPing(vehicle.lastPing)}</span>
-        </div>
-      </div>
-    </article>
-  );
+function formatKm(value: number): string {
+  return `${new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(value)} km`;
 }
 
 export function LiveMonitoringView() {
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [lastRefreshedAt, setLastRefreshedAt] = useState<Date | null>(null);
+  const [selectedDate, setSelectedDate] = useState<string>('');
+  const [selectedTime, setSelectedTime] = useState<string>('');
+  const [isCustomDateTime, setIsCustomDateTime] = useState(false);
+  const [vehicleScope, setVehicleScope] = useState<VehicleScopeSelection>({ mode: 'all' });
 
-  const { data, loading, error, refetch } = useSimulatedFetch(async () => {
-    const result = await api.getLiveMonitoring();
-    setLastRefreshedAt(new Date());
-    return result;
+  useEffect(() => {
+    const { date, time } = getCurrentDateAndTime();
+    setSelectedDate(date);
+    setSelectedTime(time);
   }, []);
 
-  // Simulated 30-second real-time polling (swap for WebSocket in future backend phase)
-  useEffect(() => {
-    const timer = setInterval(() => {
-      refetch();
-    }, AUTO_REFRESH_MS);
+  const { data, loading, error, refetch } = useSimulatedFetch(async () => {
+    const liveFilters = {
+      dateRange: {
+        start: selectedDate,
+        end: selectedDate,
+      },
+      vehicleGroup: 'all',
+      customFilter: 'none',
+    };
 
-    return () => clearInterval(timer);
-  }, [refetch]);
+    const [kpis, movingFuel, liveStatus, vehicleSummaries] = await Promise.all([
+      api.getKPIs(liveFilters),
+      api.getMovingFuelData(liveFilters),
+      api.getLiveMonitoring({
+        date: selectedDate || undefined,
+        time: selectedTime || undefined,
+      }),
+      api.getVehicleSummary(liveFilters),
+    ]);
 
-  const filteredVehicles = useMemo(() => {
-    const list = data?.vehicles ?? [];
-    const q = searchQuery.trim().toLowerCase();
+    const totalVehiclesKpi = kpis.find((item) => item.id === 'total-vehicles');
+    const totalActiveVehicles = liveStatus.totalActiveVehicles ?? totalVehiclesKpi?.value ?? 0;
 
-    return list.filter((v) => {
-      if (statusFilter === 'online' && !v.isOnline) return false;
-      if (statusFilter === 'offline' && v.isOnline) return false;
-      if (statusFilter === 'low_fuel' && v.tankPercentage >= 20) return false;
+    return {
+      kpis,
+      totalDistance: movingFuel.totalDistance,
+      totalActiveVehicles,
+      liveVehicles: liveStatus.vehicles,
+      vehicleSummaries,
+    };
+  }, [selectedDate, selectedTime]);
 
-      if (q) {
-        const matchesVehicle = v.vehicleNo.toLowerCase().includes(q);
-        const matchesDriver = v.assignedDriver.toLowerCase().includes(q);
-        const matchesDriverId = v.driverId.toLowerCase().includes(q);
-        if (!matchesVehicle && !matchesDriver && !matchesDriverId) return false;
-      }
-      return true;
+  const selectableVehicles = useMemo<SelectableVehicle[]>(() => {
+    if (!data) return [];
+
+    const liveByNo = new Map(data.liveVehicles.map((v) => [v.vehicleNo, v]));
+    const summaryByNo = new Map(data.vehicleSummaries.map((v) => [v.vehicleNo, v]));
+    const allVehicleNos = Array.from(
+      new Set([
+        ...data.vehicleSummaries.map((v) => v.vehicleNo),
+        ...data.liveVehicles.map((v) => v.vehicleNo),
+      ])
+    );
+
+    return allVehicleNos.map((vehicleNo) => {
+      const live = liveByNo.get(vehicleNo);
+      const summary = summaryByNo.get(vehicleNo);
+      return {
+        vehicleNo,
+        fleetGroup: summary?.fleetGroup ?? 'Unassigned',
+        assignedDriver: live?.assignedDriver,
+        isOnline: live?.isOnline ?? true,
+      };
     });
-  }, [data, statusFilter, searchQuery]);
+  }, [data]);
 
-  const lowFuelCount = useMemo(
-    () => (data?.vehicles ?? []).filter((v) => v.tankPercentage < 20).length,
-    [data]
-  );
+  const matchedVehicles = useMemo(() => {
+    if (!data) return [];
 
-  const filterTabs = useMemo(
-    () => [
-      { key: 'all', label: 'All', badge: data?.vehicles.length ?? 0 },
+    const liveByNo = new Map(data.liveVehicles.map((v) => [v.vehicleNo, v]));
+
+    return data.vehicleSummaries.filter((summary) => {
+      const live = liveByNo.get(summary.vehicleNo);
+      const isOnline = live?.isOnline ?? true;
+
+      if (vehicleScope.mode === 'all') return true;
+      if (vehicleScope.mode === 'group') {
+        return (summary.fleetGroup ?? 'Unassigned') === vehicleScope.group;
+      }
+      if (vehicleScope.mode === 'status') {
+        return vehicleScope.status === 'online' ? isOnline : !isOnline;
+      }
+      return vehicleScope.vehicleNos.includes(summary.vehicleNo);
+    });
+  }, [data, vehicleScope]);
+
+  const activeVehiclesInfo = useMemo(() => {
+    if (!data) return { active: 0, total: null as number | null };
+
+    if (vehicleScope.mode === 'all') {
+      return { active: data.totalActiveVehicles, total: null };
+    }
+
+    const liveByNo = new Map(data.liveVehicles.map((v) => [v.vehicleNo, v]));
+    const onlineCount = matchedVehicles.filter(
+      (v) => liveByNo.get(v.vehicleNo)?.isOnline ?? true
+    ).length;
+
+    return { active: onlineCount, total: matchedVehicles.length };
+  }, [data, matchedVehicles, vehicleScope.mode]);
+
+  const liveKpis = useMemo<KPICardData[]>(() => {
+    if (!data) return [];
+
+    if (vehicleScope.mode === 'all') {
+      const cards: KPICardData[] = [];
+
+      for (const kpi of data.kpis) {
+        if (kpi.id === 'total-vehicles') {
+          continue;
+        }
+
+        if (kpi.id === 'total-fuel-cost') {
+          cards.push({
+            ...kpi,
+            unit: 'EGP',
+            formattedValue: formatEgp(kpi.value),
+          });
+        } else if (kpi.id === 'average-mileage') {
+          cards.push(kpi);
+          cards.push({
+            id: 'total-distance',
+            title: 'Total Distance',
+            value: data.totalDistance,
+            formattedValue: formatKm(data.totalDistance),
+            unit: 'km',
+            changePercent: 6.1,
+            changeDirection: 'up',
+            comparedTo: 'vs last month',
+          });
+        } else if (kpi.id === 'total-fuel-entries') {
+          cards.push({
+            ...kpi,
+            id: 'total-refuels',
+            title: 'Total Refuels',
+            unit: 'Refuels',
+          });
+        } else {
+          cards.push(kpi);
+        }
+      }
+
+      return cards;
+    }
+
+    const totalCost = matchedVehicles.reduce((sum, v) => sum + v.fuelCost, 0);
+    const totalFuel = matchedVehicles.reduce((sum, v) => sum + v.fuel, 0);
+    const totalDistance = matchedVehicles.reduce((sum, v) => sum + v.distance, 0);
+    const avgMileage = totalFuel > 0 ? totalDistance / totalFuel : 0;
+    const totalRefuels =
+      matchedVehicles.length === 0 ? 0 : Math.max(matchedVehicles.length, Math.round(totalFuel / 45));
+
+    const scopeLabel =
+      vehicleScope.mode === 'group'
+        ? vehicleScope.group
+        : vehicleScope.mode === 'status'
+          ? vehicleScope.status === 'online'
+            ? 'online vehicles'
+            : 'offline vehicles'
+          : vehicleScope.vehicleNos.length === 1
+            ? vehicleScope.vehicleNos[0]
+            : `${vehicleScope.vehicleNos.length} selected vehicles`;
+
+    const costBase = data.kpis.find((k) => k.id === 'total-fuel-cost');
+    const fuelBase = data.kpis.find((k) => k.id === 'total-fuel-consumption');
+    const mileageBase = data.kpis.find((k) => k.id === 'average-mileage');
+    const refuelsBase = data.kpis.find((k) => k.id === 'total-fuel-entries');
+
+    return [
       {
-        key: 'online',
-        label: 'Online',
-        badge: (data?.vehicles ?? []).filter((v) => v.isOnline).length,
+        id: 'total-fuel-cost',
+        title: 'Total Fuel Cost',
+        value: totalCost,
+        formattedValue: formatEgp(totalCost),
+        unit: 'EGP',
+        changePercent: costBase?.changePercent ?? 0,
+        changeDirection: costBase?.changeDirection ?? 'neutral',
+        comparedTo: scopeLabel,
       },
       {
-        key: 'offline',
-        label: 'Offline',
-        badge: (data?.vehicles ?? []).filter((v) => !v.isOnline).length,
+        id: 'total-fuel-consumption',
+        title: 'Total Fuel Consumption',
+        value: totalFuel,
+        formattedValue: formatLiters(totalFuel),
+        unit: 'Ltr',
+        changePercent: fuelBase?.changePercent ?? 0,
+        changeDirection: fuelBase?.changeDirection ?? 'neutral',
+        comparedTo: scopeLabel,
       },
-      { key: 'low_fuel', label: 'Low Fuel (<20%)', badge: lowFuelCount },
-    ],
-    [data, lowFuelCount]
-  );
+      {
+        id: 'average-mileage',
+        title: 'Average Mileage',
+        value: avgMileage,
+        formattedValue: `${avgMileage.toFixed(2)} km/l`,
+        unit: 'km/l',
+        changePercent: mileageBase?.changePercent ?? 0,
+        changeDirection: mileageBase?.changeDirection ?? 'neutral',
+        comparedTo: scopeLabel,
+      },
+      {
+        id: 'total-distance',
+        title: 'Total Distance',
+        value: totalDistance,
+        formattedValue: formatKm(totalDistance),
+        unit: 'km',
+        changePercent: 6.1,
+        changeDirection: totalDistance > 0 ? 'up' : 'neutral',
+        comparedTo: scopeLabel,
+      },
+      {
+        id: 'total-refuels',
+        title: 'Total Refuels',
+        value: totalRefuels,
+        formattedValue: `${new Intl.NumberFormat('en-US').format(totalRefuels)} Refuels`,
+        unit: 'Refuels',
+        changePercent: refuelsBase?.changePercent ?? 0,
+        changeDirection: refuelsBase?.changeDirection ?? 'neutral',
+        comparedTo: scopeLabel,
+      },
+    ];
+  }, [data, matchedVehicles, vehicleScope]);
+
+  const handleResetToNow = () => {
+    const { date, time } = getCurrentDateAndTime();
+    setSelectedDate(date);
+    setSelectedTime(time);
+    setIsCustomDateTime(false);
+  };
 
   return (
     <div className="space-y-6">
-      {/* Page Header & Refresh Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-bold text-ink">Live Monitoring</h2>
-          <p className="mt-1 text-sm text-ink-muted">
-            Real-time fleet tank levels, active driver assignments, and GPS device connectivity.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          <Badge variant="info" dot pulse icon={<Radio className="h-3 w-3" />}>
-            Auto-refresh 30s &middot;{' '}
-            {lastRefreshedAt ? `Updated ${format(lastRefreshedAt, 'HH:mm:ss')}` : 'Syncing...'}
-          </Badge>
-
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => {
-              refetch();
-              toast.info('Refreshing live fleet telemetry...');
-            }}
-            disabled={loading}
-            leftIcon={
-              <RefreshCw
-                className={loading ? 'h-3.5 w-3.5 animate-spin' : 'h-3.5 w-3.5'}
-              />
-            }
-          >
-            Refresh
-          </Button>
-        </div>
-      </div>
-
-      {/* Fleet & Driver Summary Stats Bar */}
+      {/* Controls & Fleet Active Info Bar */}
       <section
-        aria-label="Live fleet and driver summary counts"
-        className="grid grid-cols-2 gap-4 lg:grid-cols-4"
+        aria-label="Live monitoring date, time, vehicle selection, and fleet status"
+        className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-line/80 bg-white p-4 shadow-card"
       >
-        <div className="flex items-center gap-3.5 rounded-card border border-line/80 bg-white p-4 shadow-card">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-50 text-ocean-strong">
-            <Truck className="h-5 w-5" aria-hidden="true" />
-          </span>
-          <div>
-            <p className="text-xs font-medium text-ink-muted">Active Vehicles</p>
-            <p className="text-xl font-bold text-ink">{data?.totalActiveVehicles ?? 120}</p>
-          </div>
+        <div className="flex flex-wrap items-center gap-3">
+          {/* Date Picker */}
+          <label className="inline-flex h-10 items-center gap-2 rounded-xl border border-line bg-white px-3 text-sm font-medium text-ink shadow-sm transition-colors hover:border-slate focus-within:border-ocean focus-within:ring-2 focus-within:ring-ocean/20">
+            <Calendar className="h-4 w-4 shrink-0 text-primary-500" aria-hidden="true" />
+            <span className="sr-only">Monitoring Date</span>
+            <input
+              type="date"
+              aria-label="Monitoring Date"
+              value={selectedDate}
+              onChange={(e) => {
+                setSelectedDate(e.target.value);
+                setIsCustomDateTime(true);
+              }}
+              className="bg-transparent text-sm font-medium text-ink focus:outline-none"
+            />
+          </label>
+
+          {/* Time Picker */}
+          <label className="inline-flex h-10 items-center gap-2 rounded-xl border border-line bg-white px-3 text-sm font-medium text-ink shadow-sm transition-colors hover:border-slate focus-within:border-ocean focus-within:ring-2 focus-within:ring-ocean/20">
+            <Clock className="h-4 w-4 shrink-0 text-primary-500" aria-hidden="true" />
+            <span className="sr-only">Monitoring Time</span>
+            <input
+              type="time"
+              aria-label="Monitoring Time"
+              value={selectedTime}
+              onChange={(e) => {
+                setSelectedTime(e.target.value);
+                setIsCustomDateTime(true);
+              }}
+              className="bg-transparent text-sm font-medium text-ink focus:outline-none"
+            />
+          </label>
+
+          {isCustomDateTime ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleResetToNow}
+              leftIcon={<RotateCcw className="h-3.5 w-3.5" />}
+            >
+              Now
+            </Button>
+          ) : null}
+
+          {/* Flexible Vehicle Selector: All, Fleet Groups, Online/Offline, or Specific Vehicle(s) */}
+          <VehicleScopeSelector
+            value={vehicleScope}
+            onChange={setVehicleScope}
+            vehicles={selectableVehicles}
+          />
         </div>
 
-        <div className="flex items-center gap-3.5 rounded-card border border-line/80 bg-white p-4 shadow-card">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-navy/10 text-navy">
-            <Users className="h-5 w-5" aria-hidden="true" />
+        {/* Total Active Vehicles Informational Pill */}
+        <div
+          aria-label="Total Active Vehicles"
+          className="inline-flex h-10 items-center gap-2.5 rounded-xl border border-success/40 bg-success-light/60 px-3.5 text-sm text-ink"
+        >
+          <span className="relative flex h-2.5 w-2.5 shrink-0" aria-hidden="true">
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success opacity-75" />
+            <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-success-dark" />
           </span>
-          <div>
-            <p className="text-xs font-medium text-ink-muted">Active Drivers</p>
-            <p className="text-xl font-bold text-ink">{data?.totalDrivers ?? 85}</p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-3.5 rounded-card border border-line/80 bg-white p-4 shadow-card">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-success-light text-success-dark">
-            <Wifi className="h-5 w-5" aria-hidden="true" />
-          </span>
-          <div>
-            <p className="text-xs font-medium text-ink-muted">Devices Online</p>
-            <div className="flex items-center gap-2">
-              <p className="text-xl font-bold text-success-dark">{data?.onlineCount ?? 95}</p>
-              <span className="h-2 w-2 rounded-full bg-success" aria-hidden="true" />
-            </div>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-3.5 rounded-card border border-line/80 bg-white p-4 shadow-card">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-danger-light text-danger-dark">
-            <WifiOff className="h-5 w-5" aria-hidden="true" />
-          </span>
-          <div>
-            <p className="text-xs font-medium text-ink-muted">Devices Offline</p>
-            <div className="flex items-center gap-2">
-              <p className="text-xl font-bold text-danger-dark">{data?.offlineCount ?? 25}</p>
-              <span className="h-2 w-2 rounded-full bg-danger" aria-hidden="true" />
-            </div>
-          </div>
+          <Truck className="h-4 w-4 shrink-0 text-success-dark" aria-hidden="true" />
+          <span className="text-xs font-medium text-ink-muted">Total Active Vehicles:</span>
+          {loading && !data ? (
+            <span className="inline-block h-4 w-8 animate-pulse rounded bg-success/30" />
+          ) : (
+            <span className="font-bold text-ink">
+              {new Intl.NumberFormat('en-US').format(activeVehiclesInfo.active)}
+              {activeVehiclesInfo.total !== null ? (
+                <span className="ml-1 text-xs font-medium text-ink-muted">
+                  / {new Intl.NumberFormat('en-US').format(activeVehiclesInfo.total)}
+                </span>
+              ) : null}
+            </span>
+          )}
         </div>
       </section>
 
-      {/* Filter & Search Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-line/80 bg-white p-4 shadow-card">
-        <Tabs
-          tabs={filterTabs}
-          activeKey={statusFilter}
-          onChange={(key) => setStatusFilter(key as StatusFilter)}
-          variant="pill"
-          ariaLabel="Filter live vehicles by status"
-        />
-
-        <Input
-          aria-label="Search live vehicles or drivers"
-          placeholder="Search vehicle or driver..."
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          leftIcon={<Search className="h-4 w-4" />}
-          wrapperClassName="w-full sm:w-64"
-        />
-      </div>
-
-      {/* Live Vehicle Cards Grid */}
+      {/* Top KPI Cards Row (5 cards side-by-side for future sections below) */}
       {loading ? (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {Array.from({ length: 8 }).map((_, idx) => (
+        <section
+          aria-label="Live Monitoring Key Performance Indicators"
+          className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5"
+        >
+          {Array.from({ length: 5 }).map((_, idx) => (
             <Skeleton key={idx} variant="card" />
           ))}
-        </div>
-      ) : error ? (
+        </section>
+      ) : error || liveKpis.length === 0 ? (
         <ErrorState
-          title="Unable to load live telemetry"
-          message={error}
+          compact
+          title="Unable to load live monitoring metrics"
+          message={error ?? 'Failed to fetch live monitoring KPIs.'}
           onRetry={refetch}
         />
-      ) : filteredVehicles.length === 0 ? (
-        <div className="rounded-card border border-line/80 bg-white shadow-card">
-          <EmptyState
-            title="No matching vehicles"
-            message="Try switching the status tab or clearing your search query."
-            action={
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => {
-                  setStatusFilter('all');
-                  setSearchQuery('');
-                }}
-              >
-                Reset Filters
-              </Button>
-            }
-          />
-        </div>
       ) : (
         <section
-          aria-label="Live vehicle status cards"
-          className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+          aria-label="Live Monitoring Key Performance Indicators"
+          className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5"
         >
-          {filteredVehicles.map((vehicle) => (
-            <VehicleStatusCard key={vehicle.vehicleNo} vehicle={vehicle} />
-          ))}
+          {liveKpis.map((kpi) => {
+            const visual = LIVE_KPI_VISUAL_MAP[kpi.id] ?? {
+              icon: <Fuel className="h-5 w-5" />,
+              iconBg: 'bg-primary-50 text-ocean-strong',
+              positiveIsGood: true,
+            };
+
+            return (
+              <KPICard
+                key={kpi.id}
+                title={kpi.title}
+                value={kpi.formattedValue}
+                changePercent={kpi.changePercent}
+                changeDirection={kpi.changeDirection}
+                subtitle={kpi.comparedTo}
+                icon={visual.icon}
+                iconContainerClassName={visual.iconBg}
+                positiveIsGood={visual.positiveIsGood}
+                compact
+              />
+            );
+          })}
         </section>
       )}
     </div>
