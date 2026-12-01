@@ -11,6 +11,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import { useTranslation } from '@/components/providers/LanguageProvider';
 import type { TimeSeriesDataPoint } from '@/types';
 import { formatCurrency, formatNumber } from '@/lib/utils';
 import { ChartCard } from './ChartCard';
@@ -41,6 +42,14 @@ interface ChartPoint {
   value: number;
 }
 
+interface UnitLabels {
+  ltr: string;
+  hrs: string;
+  km: string;
+  kmPerL: string;
+  lPer100km: string;
+}
+
 interface CustomTooltipProps {
   active?: boolean;
   payload?: Array<{
@@ -49,6 +58,7 @@ interface CustomTooltipProps {
   }>;
   valueType: AreaChartValueType;
   color: string;
+  units: UnitLabels;
 }
 
 function isDateTimeString(raw: string): boolean {
@@ -98,46 +108,33 @@ function formatYAxisTick(value: number, valueType: AreaChartValueType): string {
   return String(Math.round(value));
 }
 
-function formatValueWithUnit(value: number, valueType: AreaChartValueType): string {
+function formatValueWithUnit(
+  value: number,
+  valueType: AreaChartValueType,
+  units: UnitLabels
+): string {
   switch (valueType) {
     case 'currency':
       return formatCurrency(value);
     case 'liters':
-      return `${formatNumber(value)} Ltr`;
+      return `${formatNumber(value)} ${units.ltr}`;
     case 'hours':
-      return `${formatNumber(value, 1)} hrs`;
+      return `${formatNumber(value, 1)} ${units.hrs}`;
     case 'km':
-      return `${formatNumber(value, 0)} km`;
+      return `${formatNumber(value, 0)} ${units.km}`;
     case 'kmPerL':
-      return `${value.toFixed(2)} km/L`;
+      return `${value.toFixed(2)} ${units.kmPerL}`;
     case 'lPer100km':
-      return `${value.toFixed(2)} L/100km`;
+      return `${value.toFixed(2)} ${units.lPer100km}`;
   }
 }
 
-function getMetricColumnHeading(valueType: AreaChartValueType): string {
-  switch (valueType) {
-    case 'currency':
-      return 'Cost (INR)';
-    case 'liters':
-      return 'Volume (Liters)';
-    case 'hours':
-      return 'Operating Hours';
-    case 'km':
-      return 'Distance (km)';
-    case 'kmPerL':
-      return 'Fuel Rate (km/L)';
-    case 'lPer100km':
-      return 'Fuel Rate (L/100km)';
-  }
-}
-
-function AreaTooltip({ active, payload, valueType, color }: CustomTooltipProps) {
+function AreaTooltip({ active, payload, valueType, color, units }: CustomTooltipProps) {
   if (!active || !payload || payload.length === 0) return null;
 
   const point = payload[0];
   const rawVal = Number(point.value ?? 0);
-  const formatted = formatValueWithUnit(rawVal, valueType);
+  const formatted = formatValueWithUnit(rawVal, valueType, units);
 
   return (
     <div className="rounded-xl border border-line bg-white px-3.5 py-2.5 shadow-panel">
@@ -154,11 +151,6 @@ function AreaTooltip({ active, payload, valueType, color }: CustomTooltipProps) 
   );
 }
 
-const TIMEFRAME_TABS = [
-  { key: 'daily', label: 'Daily' },
-  { key: 'weekly', label: 'Weekly' },
-];
-
 export function AreaChart({
   title,
   subtitle,
@@ -170,9 +162,29 @@ export function AreaChart({
   loading = false,
   className,
 }: AreaChartProps) {
+  const { t } = useTranslation();
   const [timeframe, setTimeframe] = useState<'daily' | 'weekly'>('daily');
   const rawId = useId();
   const gradientId = `area-grad-${rawId.replace(/:/g, '')}`;
+
+  const units = useMemo<UnitLabels>(
+    () => ({
+      ltr: t.common.ltr,
+      hrs: t.common.hrs,
+      km: t.common.km,
+      kmPerL: t.common.kmPerL,
+      lPer100km: t.common.lPer100km,
+    }),
+    [t]
+  );
+
+  const timeframeTabs = useMemo(
+    () => [
+      { key: 'daily', label: t.dashboard.daily },
+      { key: 'weekly', label: t.dashboard.weekly },
+    ],
+    [t]
+  );
 
   const effectiveAggregation: 'sum' | 'average' =
     aggregation ??
@@ -189,7 +201,6 @@ export function AreaChart({
 
     if (data.length === 0) return [];
 
-    // Aggregate into weekly / grouped buckets
     const isIntraday = isDateTimeString(data[0].date);
     const bucketSize = isIntraday ? Math.max(2, Math.ceil(data.length / 4)) : 7;
     const buckets: ChartPoint[] = [];
@@ -209,10 +220,10 @@ export function AreaChart({
       const endLabel = formatDateLabel(slice[slice.length - 1].date);
 
       buckets.push({
-        label: isIntraday ? `${startLabel}–${endLabel}` : `Week ${groupNum}`,
+        label: isIntraday ? `${startLabel}–${endLabel}` : `W${groupNum}`,
         fullLabel: isIntraday
           ? `${formatFullDateLabel(slice[0].date)} – ${formatDateLabel(slice[slice.length - 1].date)}`
-          : `Week ${groupNum} (${startLabel} – ${endLabel})`,
+          : `W${groupNum} (${startLabel} – ${endLabel})`,
         value: aggregated,
       });
     }
@@ -223,7 +234,7 @@ export function AreaChart({
     <ChartCard
       title={title}
       subtitle={subtitle}
-      tabs={showTimeframeToggle ? TIMEFRAME_TABS : undefined}
+      tabs={showTimeframeToggle ? timeframeTabs : undefined}
       activeTab={showTimeframeToggle ? timeframe : undefined}
       onTabChange={
         showTimeframeToggle
@@ -234,56 +245,57 @@ export function AreaChart({
       ariaLabel={showTimeframeToggle ? `${title} (${timeframe} view)` : title}
       className={className}
     >
-      <ResponsiveContainer width="100%" height={290}>
-        <RechartsAreaChart data={chartData} margin={{ top: 10, right: 12, left: 0, bottom: 4 }}>
-          <defs>
-            <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor={color} stopOpacity={0.28} />
-              <stop offset="95%" stopColor={color} stopOpacity={0.02} />
-            </linearGradient>
-          </defs>
-          <CartesianGrid strokeDasharray="3 3" stroke="#DDE3EA" vertical={false} />
-          <XAxis
-            dataKey="label"
-            tick={{ fontSize: 11, fill: '#4A5872' }}
-            tickLine={false}
-            axisLine={{ stroke: '#DDE3EA' }}
-            minTickGap={24}
-          />
-          <YAxis
-            tick={{ fontSize: 11, fill: '#4A5872' }}
-            tickLine={false}
-            axisLine={false}
-            width={56}
-            tickFormatter={(val: number) => formatYAxisTick(val, valueType)}
-          />
-          <Tooltip content={<AreaTooltip valueType={valueType} color={color} />} />
-          <Area
-            type="monotone"
-            dataKey="value"
-            stroke={color}
-            strokeWidth={2.5}
-            fillOpacity={1}
-            fill={`url(#${gradientId})`}
-            activeDot={{ r: 5, strokeWidth: 2, stroke: '#FFFFFF', fill: color }}
-          />
-        </RechartsAreaChart>
-      </ResponsiveContainer>
+      <div dir="ltr" className="w-full">
+        <ResponsiveContainer width="100%" height={290}>
+          <RechartsAreaChart data={chartData} margin={{ top: 10, right: 12, left: 0, bottom: 4 }}>
+            <defs>
+              <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="5%" stopColor={color} stopOpacity={0.28} />
+                <stop offset="95%" stopColor={color} stopOpacity={0.02} />
+              </linearGradient>
+            </defs>
+            <CartesianGrid strokeDasharray="3 3" stroke="#DDE3EA" vertical={false} />
+            <XAxis
+              dataKey="label"
+              tick={{ fontSize: 11, fill: '#4A5872' }}
+              tickLine={false}
+              axisLine={{ stroke: '#DDE3EA' }}
+              minTickGap={24}
+            />
+            <YAxis
+              tick={{ fontSize: 11, fill: '#4A5872' }}
+              tickLine={false}
+              axisLine={false}
+              width={56}
+              tickFormatter={(val: number) => formatYAxisTick(val, valueType)}
+            />
+            <Tooltip content={<AreaTooltip valueType={valueType} color={color} units={units} />} />
+            <Area
+              type="monotone"
+              dataKey="value"
+              stroke={color}
+              strokeWidth={2.5}
+              fillOpacity={1}
+              fill={`url(#${gradientId})`}
+              activeDot={{ r: 5, strokeWidth: 2, stroke: '#FFFFFF', fill: color }}
+            />
+          </RechartsAreaChart>
+        </ResponsiveContainer>
+      </div>
 
-      {/* Visually hidden accessible data table for screen readers */}
       <table className="sr-only">
-        <caption>{title} data summary</caption>
+        <caption>{title}</caption>
         <thead>
           <tr>
             <th scope="col">Period</th>
-            <th scope="col">{getMetricColumnHeading(valueType)}</th>
+            <th scope="col">{valueType === 'currency' ? 'Cost' : 'Value'}</th>
           </tr>
         </thead>
         <tbody>
           {chartData.map((point) => (
             <tr key={point.fullLabel}>
               <td>{point.fullLabel}</td>
-              <td>{formatValueWithUnit(point.value, valueType)}</td>
+              <td>{formatValueWithUnit(point.value, valueType, units)}</td>
             </tr>
           ))}
         </tbody>

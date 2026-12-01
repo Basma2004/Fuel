@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { LiveMonitoringView } from '@/components/operational/LiveMonitoringView';
 
 export const metadata: Metadata = {
-  title: 'Live Monitoring | AWA Fuel Analytics',
+  title: 'Live Monitoring | Fox Company',
   description: 'Real-time fleet tank levels, active driver assignments, and GPS connectivity',
 };
 

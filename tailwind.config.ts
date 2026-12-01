@@ -94,8 +94,8 @@ const config: Config = {
         lift: '0 2px 4px rgba(20,33,61,0.05), 0 24px 48px -20px rgba(20,33,61,0.28)',
       },
       fontFamily: {
-        sans: ['var(--font-rubik)', 'Rubik', 'system-ui', 'sans-serif'],
-        anton: ['var(--font-anton)', 'Anton', 'sans-serif'],
+        sans: ['var(--font-rubik)', 'var(--font-cairo)', 'Rubik', 'Cairo', 'system-ui', 'sans-serif'],
+        anton: ['var(--font-anton)', 'var(--font-cairo)', 'Anton', 'sans-serif'],
         mono: ['var(--font-mono)', 'JetBrains Mono', 'monospace'],
       },
       keyframes: {

@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { AlertCircle, RefreshCw } from 'lucide-react';
+import { useTranslation } from '@/components/providers/LanguageProvider';
 import { cn } from '@/lib/utils';
 import { Button } from './Button';
 
@@ -15,13 +16,15 @@ export interface ErrorStateProps {
 }
 
 export function ErrorState({
-  title = 'Something went wrong',
-  message = 'Failed to load data. Please try again.',
+  title,
+  message,
   onRetry,
-  retryLabel = 'Retry',
+  retryLabel,
   compact = false,
   className,
 }: ErrorStateProps) {
+  const { t } = useTranslation();
+
   return (
     <div
       role="alert"
@@ -37,8 +40,12 @@ export function ErrorState({
       >
         <AlertCircle className="h-6 w-6" />
       </span>
-      <h3 className="mt-3.5 text-base font-semibold text-ink">{title}</h3>
-      <p className="mt-1 max-w-md text-sm text-ink-muted">{message}</p>
+      <h3 className="mt-3.5 text-base font-semibold text-ink">
+        {title ?? t.common.errorTitle}
+      </h3>
+      <p className="mt-1 max-w-md text-sm text-ink-muted">
+        {message ?? t.common.errorMessage}
+      </p>
       {onRetry ? (
         <div className="mt-5">
           <Button
@@ -47,7 +54,7 @@ export function ErrorState({
             onClick={onRetry}
             leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
           >
-            {retryLabel}
+            {retryLabel ?? t.common.retry}
           </Button>
         </div>
       ) : null}

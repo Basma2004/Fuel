@@ -95,7 +95,7 @@ export function ToastContainer() {
   return (
     <div
       aria-label="Notifications"
-      className="pointer-events-none fixed right-4 top-4 z-50 flex w-[calc(100vw-2rem)] max-w-sm flex-col gap-2.5"
+      className="pointer-events-none fixed end-4 top-4 z-50 flex w-[calc(100vw-2rem)] max-w-sm flex-col gap-2.5"
     >
       {toasts.map((item) => {
         const style = toastStyles[item.type];

@@ -2,7 +2,9 @@
 
 import React, { useMemo } from 'react';
 import { DonutChart } from '@/components/charts';
+import { useTranslation } from '@/components/providers/LanguageProvider';
 import { Card, Skeleton } from '@/components/ui';
+import { translateFuelType } from '@/lib/i18n';
 import { formatNumber } from '@/lib/utils';
 import type { FuelTypeBreakdown } from '@/types';
 
@@ -17,6 +19,17 @@ export function FuelSummaryDonut({
   loading = false,
   className,
 }: FuelSummaryDonutProps) {
+  const { lang, t } = useTranslation();
+
+  const translatedData = useMemo(
+    () =>
+      data.map((item) => ({
+        ...item,
+        type: translateFuelType(item.type, lang),
+      })),
+    [data, lang]
+  );
+
   const totalLiters = useMemo(
     () => data.reduce((sum, item) => sum + item.liters, 0),
     [data]
@@ -28,24 +41,24 @@ export function FuelSummaryDonut({
 
   return (
     <Card
-      title="Fuel Summary Overview"
-      subtitle="Breakdown by fuel type (Liters & %)"
+      title={t.dashboard.fuelSummaryTitle}
+      subtitle={t.dashboard.fuelSummarySubtitle}
       className={className}
     >
       <div
         role="img"
-        aria-label={`Fuel summary breakdown totaling ${formatNumber(totalLiters)} liters across ${data.length} fuel types`}
+        aria-label={`${t.dashboard.fuelSummaryTitle}: ${formatNumber(totalLiters)} ${t.common.ltr}`}
         className="flex flex-col gap-4"
       >
         <DonutChart
-          data={data}
+          data={translatedData}
           centerValue={formatNumber(totalLiters)}
-          centerLabel="Total Ltr"
+          centerLabel={t.dashboard.totalLtr}
           height={210}
         />
 
         <ul className="space-y-2 border-t border-line/70 pt-3">
-          {data.map((item) => (
+          {translatedData.map((item) => (
             <li
               key={item.type}
               className="flex items-center justify-between text-xs"
@@ -60,9 +73,9 @@ export function FuelSummaryDonut({
               </div>
               <div className="flex items-center gap-3 shrink-0">
                 <span className="font-semibold text-ink">
-                  {formatNumber(item.liters)} Ltr
+                  {formatNumber(item.liters)} {t.common.ltr}
                 </span>
-                <span className="w-9 text-right font-medium text-ink-muted">
+                <span className="w-9 text-end font-medium text-ink-muted">
                   {item.percentage}%
                 </span>
               </div>
@@ -71,19 +84,19 @@ export function FuelSummaryDonut({
         </ul>
 
         <table className="sr-only">
-          <caption>Fuel Summary Overview by fuel type</caption>
+          <caption>{t.dashboard.fuelSummaryTitle}</caption>
           <thead>
             <tr>
               <th scope="col">Fuel Type</th>
-              <th scope="col">Volume (Liters)</th>
+              <th scope="col">Volume</th>
               <th scope="col">Share (%)</th>
             </tr>
           </thead>
           <tbody>
-            {data.map((item) => (
+            {translatedData.map((item) => (
               <tr key={item.type}>
                 <td>{item.type}</td>
-                <td>{formatNumber(item.liters)} Ltr</td>
+                <td>{formatNumber(item.liters)} {t.common.ltr}</td>
                 <td>{item.percentage}%</td>
               </tr>
             ))}

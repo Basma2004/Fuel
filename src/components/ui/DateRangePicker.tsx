@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Calendar, ChevronDown } from 'lucide-react';
 import { format, parseISO, isValid } from 'date-fns';
+import { useTranslation } from '@/components/providers/LanguageProvider';
 import { cn } from '@/lib/utils';
 
 export interface DateRangePickerProps {
@@ -14,11 +15,11 @@ export interface DateRangePickerProps {
 }
 
 const PRESETS = [
-  { label: 'May 2025 (Default)', start: '2025-05-01', end: '2025-05-31' },
-  { label: 'Last 7 Days of May', start: '2025-05-25', end: '2025-05-31' },
-  { label: 'April 2025', start: '2025-04-01', end: '2025-04-30' },
-  { label: 'Q2 2025', start: '2025-04-01', end: '2025-06-30' },
-  { label: 'Full Year 2025', start: '2025-01-01', end: '2025-12-31' },
+  { labelEn: 'May 2025 (Default)', labelAr: 'مايو 2025 (الافتراضي)', start: '2025-05-01', end: '2025-05-31' },
+  { labelEn: 'Last 7 Days of May', labelAr: 'آخر 7 أيام من مايو', start: '2025-05-25', end: '2025-05-31' },
+  { labelEn: 'April 2025', labelAr: 'أبريل 2025', start: '2025-04-01', end: '2025-04-30' },
+  { labelEn: 'Q2 2025', labelAr: 'الربع الثاني 2025', start: '2025-04-01', end: '2025-06-30' },
+  { labelEn: 'Full Year 2025', labelAr: 'عام 2025 بالكامل', start: '2025-01-01', end: '2025-12-31' },
 ] as const;
 
 function formatDisplayDate(isoDate: string): string {
@@ -38,6 +39,7 @@ export function DateRangePicker({
   className,
   ariaLabel = 'Select date range',
 }: DateRangePickerProps) {
+  const { lang, t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [draftStart, setDraftStart] = useState(startDate);
   const [draftEnd, setDraftEnd] = useState(endDate);
@@ -120,17 +122,18 @@ export function DateRangePicker({
         <div
           role="dialog"
           aria-label="Date range selector"
-          className="absolute left-0 z-30 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-card border border-line bg-white p-4 shadow-lift animate-fadeIn sm:w-80"
+          className="absolute start-0 z-30 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-card border border-line bg-white p-4 shadow-lift animate-fadeIn sm:w-80"
         >
           <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">
-            Quick Ranges
+            {t.common.quickRanges}
           </p>
           <div className="mt-2 flex flex-wrap gap-1.5">
             {PRESETS.map((preset) => {
               const isSelected = startDate === preset.start && endDate === preset.end;
+              const label = lang === 'ar' ? preset.labelAr : preset.labelEn;
               return (
                 <button
-                  key={preset.label}
+                  key={preset.labelEn}
                   type="button"
                   onClick={() => handlePresetSelect(preset.start, preset.end)}
                   className={cn(
@@ -140,7 +143,7 @@ export function DateRangePicker({
                       : 'bg-gray-50 text-gray-600 hover:bg-gray-100'
                   )}
                 >
-                  {preset.label}
+                  {label}
                 </button>
               );
             })}
@@ -148,11 +151,11 @@ export function DateRangePicker({
 
           <div className="mt-4 border-t border-gray-100 pt-3">
             <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">
-              Custom Range
+              {t.common.customRange}
             </p>
             <div className="mt-2 grid grid-cols-2 gap-2">
               <label className="flex flex-col gap-1 text-xs text-gray-600">
-                Start Date
+                {t.common.startDate}
                 <input
                   type="date"
                   value={draftStart}
@@ -161,7 +164,7 @@ export function DateRangePicker({
                 />
               </label>
               <label className="flex flex-col gap-1 text-xs text-gray-600">
-                End Date
+                {t.common.endDate}
                 <input
                   type="date"
                   value={draftEnd}
@@ -176,14 +179,14 @@ export function DateRangePicker({
                 onClick={() => setOpen(false)}
                 className="rounded-btn px-3 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-100"
               >
-                Cancel
+                {t.common.cancel}
               </button>
               <button
                 type="button"
                 onClick={handleApply}
-                className="rounded-btn bg-primary-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-primary-600"
+                className="rounded-btn bg-ocean-strong px-3 py-1.5 text-xs font-medium text-white hover:bg-royal"
               >
-                Apply
+                {t.common.apply}
               </button>
             </div>
           </div>

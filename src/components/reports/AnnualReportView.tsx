@@ -315,7 +315,6 @@ export function AnnualReportView() {
       }
       filterControls={
         <>
-          {/* Year Filter */}
           <Select
             aria-label="Filter by year"
             value={selectedYear}
@@ -324,7 +323,6 @@ export function AnnualReportView() {
             wrapperClassName="w-full sm:w-36"
           />
 
-          {/* Vehicle Group Filter */}
           <Select
             aria-label="Filter by vehicle group"
             value={selectedGroup}
@@ -333,7 +331,6 @@ export function AnnualReportView() {
             wrapperClassName="w-full sm:w-48"
           />
 
-          {/* Specific Vehicle Filter */}
           <Select
             aria-label="Filter by specific vehicle"
             value={selectedVehicle}

@@ -2,6 +2,8 @@
 
 import { useCallback, useState } from 'react';
 import { toast } from '@/components/ui/Toast';
+import { DICTIONARY } from '@/lib/i18n';
+import { useAppStore } from '@/store/useAppStore';
 
 export interface ExportColumn<T> {
   key: keyof T;
@@ -71,7 +73,8 @@ export function useExport<T extends object>(
 
       setExporting(false);
       setExportedFormat('csv');
-      toast.success('Report exported successfully (CSV).');
+      const currentLang = useAppStore.getState().language;
+      toast.success(DICTIONARY[currentLang].common.exportCsvToast);
       setTimeout(() => setExportedFormat(null), 2500);
     }, 300);
   }, [data, filename, columns]);
@@ -87,7 +90,8 @@ export function useExport<T extends object>(
 
       setExporting(false);
       setExportedFormat('json');
-      toast.success('Report exported successfully (JSON).');
+      const currentLang = useAppStore.getState().language;
+      toast.success(DICTIONARY[currentLang].common.exportJsonToast);
       setTimeout(() => setExportedFormat(null), 2500);
     }, 300);
   }, [data, filename]);

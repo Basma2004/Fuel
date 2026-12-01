@@ -64,7 +64,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
             aria-required={required || undefined}
             aria-describedby={describedBy}
             className={cn(
-              'h-10 w-full appearance-none rounded-xl border bg-white pl-3 pr-9 text-sm text-ink',
+              'h-10 w-full appearance-none rounded-xl border bg-white ps-3 pe-9 text-sm text-ink',
               'transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-offset-0',
               'disabled:cursor-not-allowed disabled:bg-mist disabled:text-ink-muted',
               error
@@ -87,7 +87,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
           </select>
 
           <ChevronDown
-            className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400"
+            className="pointer-events-none absolute end-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400"
             aria-hidden="true"
           />
         </div>

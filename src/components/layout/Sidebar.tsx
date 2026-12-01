@@ -6,11 +6,12 @@ import { usePathname } from 'next/navigation';
 import {
   ChevronLeft,
   ChevronRight,
-  Fuel,
   TrendingUp,
   X,
 } from 'lucide-react';
+import { useTranslation } from '@/components/providers/LanguageProvider';
 import { NAV_ITEMS, ROUTES } from '@/lib/constants';
+import { getNavLabelByPath } from '@/lib/i18n';
 import { useAppStore } from '@/store/useAppStore';
 import { cn } from '@/lib/utils';
 import { SidebarItem } from './SidebarItem';
@@ -38,6 +39,7 @@ function SidebarContent({
   onCloseMobile,
 }: SidebarContentProps) {
   const pathname = usePathname() ?? '/';
+  const { lang, isRTL, t } = useTranslation();
 
   return (
     <div className="flex h-full flex-col bg-white">
@@ -56,16 +58,26 @@ function SidebarContent({
             isCollapsed && !isMobile && 'justify-center'
           )}
         >
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-navy via-royal to-ocean text-white shadow-sm">
-            <Fuel className="h-5 w-5" aria-hidden="true" />
+          <span
+            className={cn(
+              'flex shrink-0 items-center justify-center overflow-hidden rounded-xl border border-line/70 bg-white px-1 py-0.5 shadow-sm',
+              isCollapsed && !isMobile ? 'h-9 w-11' : 'h-10 w-14'
+            )}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/api/brand/fox-logo"
+              alt={t.brand.name}
+              className="h-full w-full object-contain"
+            />
           </span>
           {!isCollapsed || isMobile ? (
             <div className="min-w-0">
               <span className="block truncate text-base font-bold leading-tight text-ink">
-                Fuel Analytics
+                {t.brand.name}
               </span>
               <span className="block truncate text-[11px] font-medium text-ink-muted">
-                AWA Fleet Guards
+                {t.brand.subtitle}
               </span>
             </div>
           ) : null}
@@ -75,7 +87,7 @@ function SidebarContent({
           <button
             type="button"
             onClick={onCloseMobile}
-            aria-label="Close navigation menu"
+            aria-label={t.brand.closeMenu}
             className="inline-flex h-8 w-8 items-center justify-center rounded-btn text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
           >
             <X className="h-5 w-5" aria-hidden="true" />
@@ -90,7 +102,7 @@ function SidebarContent({
             <li key={item.path}>
               <SidebarItem
                 icon={item.icon}
-                label={item.label}
+                label={getNavLabelByPath(item.path, lang)}
                 href={item.path}
                 isActive={isRouteActive(pathname, item.path)}
                 isCollapsed={isCollapsed && !isMobile}
@@ -109,15 +121,15 @@ function SidebarContent({
               <TrendingUp className="h-4 w-4" aria-hidden="true" />
             </div>
             <p className="mt-3 text-sm font-semibold leading-snug">
-              Optimize Fuel, Reduce Cost, Increase Profit
+              {t.brand.promoTitle}
             </p>
             <p className="mt-1 text-xs text-white/75">
-              Real-time fleet efficiency &amp; anomaly insights
+              {t.brand.promoSubtitle}
             </p>
           </div>
         ) : (
           <div
-            title="Optimize Fuel, Reduce Cost, Increase Profit"
+            title={t.brand.promoTitle}
             className="mx-auto flex h-10 w-10 items-center justify-center rounded-card bg-gradient-to-br from-navy via-royal to-ocean text-turquoise shadow-sm"
           >
             <TrendingUp className="h-4 w-4" aria-hidden="true" />
@@ -129,7 +141,7 @@ function SidebarContent({
           <button
             type="button"
             onClick={onToggleCollapse}
-            aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            aria-label={isCollapsed ? t.brand.expandSidebar : t.brand.collapseSidebar}
             aria-expanded={!isCollapsed}
             className={cn(
               'mt-3 flex h-9 w-full items-center justify-center gap-2 rounded-xl border border-line bg-offwhite text-xs font-medium text-ink-muted',
@@ -138,11 +150,19 @@ function SidebarContent({
             )}
           >
             {isCollapsed ? (
-              <ChevronRight className="h-4 w-4" aria-hidden="true" />
+              isRTL ? (
+                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <ChevronRight className="h-4 w-4" aria-hidden="true" />
+              )
             ) : (
               <>
-                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-                <span>Collapse</span>
+                {isRTL ? (
+                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                )}
+                <span>{t.brand.collapse}</span>
               </>
             )}
           </button>
@@ -182,7 +202,7 @@ export function Sidebar() {
       <aside
         aria-label="Sidebar"
         className={cn(
-          'hidden md:flex md:flex-col md:shrink-0 border-r border-line bg-white transition-all duration-300 ease-in-out',
+          'hidden md:flex md:flex-col md:shrink-0 border-e border-line bg-white transition-all duration-300 ease-in-out',
           sidebarCollapsed ? 'w-16' : 'w-64'
         )}
       >
@@ -208,7 +228,7 @@ export function Sidebar() {
           />
 
           {/* Drawer panel */}
-          <aside className="relative z-50 flex w-64 max-w-[80vw] flex-col border-r border-line bg-white shadow-lift animate-fadeIn">
+          <aside className="relative z-50 flex w-64 max-w-[80vw] flex-col border-e border-line bg-white shadow-lift animate-fadeIn">
             <SidebarContent
               isCollapsed={false}
               isMobile

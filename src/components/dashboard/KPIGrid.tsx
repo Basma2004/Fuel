@@ -2,8 +2,14 @@
 
 import React from 'react';
 import { FileText, Fuel, Gauge, IndianRupee, Truck } from 'lucide-react';
+import { useTranslation } from '@/components/providers/LanguageProvider';
 import { ErrorState, Skeleton } from '@/components/ui';
 import { useSimulatedFetch } from '@/hooks/useSimulatedFetch';
+import {
+  translateKpiSubtitle,
+  translateKpiTitle,
+  translateKpiValue,
+} from '@/lib/i18n';
 import { api } from '@/services/api';
 import { useAppStore } from '@/store/useAppStore';
 import type { KPICard as KPICardData } from '@/types';
@@ -49,6 +55,7 @@ export interface KPIGridProps {
 
 export function KPIGrid({ onDataLoaded }: KPIGridProps) {
   const filters = useAppStore((s) => s.filters);
+  const { lang, t } = useTranslation();
 
   const { data, loading, error, refetch } = useSimulatedFetch(async () => {
     const result = await api.getKPIs(filters);
@@ -70,8 +77,8 @@ export function KPIGrid({ onDataLoaded }: KPIGridProps) {
     return (
       <ErrorState
         compact
-        title="Unable to load KPIs"
-        message={error ?? 'Failed to fetch fleet KPI metrics.'}
+        title={t.dashboard.loadKpisError}
+        message={error ?? t.common.errorMessage}
         onRetry={refetch}
       />
     );
@@ -92,11 +99,11 @@ export function KPIGrid({ onDataLoaded }: KPIGridProps) {
         return (
           <KPICard
             key={kpi.id}
-            title={kpi.title}
-            value={kpi.formattedValue}
+            title={translateKpiTitle(kpi.id, kpi.title, lang)}
+            value={translateKpiValue(kpi.id, kpi.formattedValue, lang)}
             changePercent={kpi.changePercent}
             changeDirection={kpi.changeDirection}
-            subtitle={kpi.comparedTo}
+            subtitle={translateKpiSubtitle(kpi.comparedTo, lang)}
             icon={visual.icon}
             iconContainerClassName={visual.iconBg}
             positiveIsGood={visual.positiveIsGood}

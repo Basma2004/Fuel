@@ -4,6 +4,7 @@ import React, { useMemo } from 'react';
 import Link from 'next/link';
 import { ArrowDownRight, ArrowRight } from 'lucide-react';
 import { format, isValid, parseISO } from 'date-fns';
+import { useTranslation } from '@/components/providers/LanguageProvider';
 import { Badge, Card, DataTable, ErrorState, Skeleton, type DataTableColumn } from '@/components/ui';
 import { useSimulatedFetch } from '@/hooks/useSimulatedFetch';
 import { ROUTES } from '@/lib/constants';
@@ -27,6 +28,7 @@ export interface AbnormalAlertsTableProps {
 
 export function AbnormalAlertsTable({ onDataLoaded }: AbnormalAlertsTableProps) {
   const filters = useAppStore((s) => s.filters);
+  const { t } = useTranslation();
 
   const { data, loading, error, refetch } = useSimulatedFetch(async () => {
     const result = await api.getAbnormalAlerts(filters);
@@ -40,7 +42,7 @@ export function AbnormalAlertsTable({ onDataLoaded }: AbnormalAlertsTableProps) 
     () => [
       {
         key: 'vehicleNo',
-        header: 'Vehicle No.',
+        header: t.dashboard.cols.vehicleNo,
         sortable: true,
         render: (val) => (
           <span className="font-mono text-xs font-semibold text-ink">{String(val)}</span>
@@ -48,20 +50,20 @@ export function AbnormalAlertsTable({ onDataLoaded }: AbnormalAlertsTableProps) 
       },
       {
         key: 'date',
-        header: 'Date',
+        header: t.dashboard.cols.date,
         sortable: true,
         render: (val) => <span className="text-ink-muted">{formatAlertDate(String(val))}</span>,
       },
       {
         key: 'expected',
-        header: 'Expected (km/l)',
+        header: t.dashboard.cols.expected,
         align: 'right',
         sortable: true,
         render: (val) => `${Number(val).toFixed(1)}`,
       },
       {
         key: 'actual',
-        header: 'Actual (km/l)',
+        header: t.dashboard.cols.actual,
         align: 'right',
         sortable: true,
         render: (val) => (
@@ -70,7 +72,7 @@ export function AbnormalAlertsTable({ onDataLoaded }: AbnormalAlertsTableProps) 
       },
       {
         key: 'variance',
-        header: 'Variance',
+        header: t.dashboard.cols.variance,
         align: 'right',
         sortable: true,
         render: (val) => {
@@ -84,17 +86,17 @@ export function AbnormalAlertsTable({ onDataLoaded }: AbnormalAlertsTableProps) 
         },
       },
     ],
-    []
+    [t]
   );
 
   return (
     <Card
-      title="Abnormal Fuel Consumption Alerts"
-      subtitle="Vehicles deviating sharply from expected efficiency"
+      title={t.dashboard.abnormalAlertsTitle}
+      subtitle={t.dashboard.abnormalAlertsSubtitle}
       action={
         data && data.length > 0 ? (
           <Badge variant="danger" dot pulse>
-            {data.length} Flagged
+            {data.length} {t.dashboard.flagged}
           </Badge>
         ) : undefined
       }
@@ -107,7 +109,7 @@ export function AbnormalAlertsTable({ onDataLoaded }: AbnormalAlertsTableProps) 
         ) : error ? (
           <ErrorState
             compact
-            title="Unable to load abnormal alerts"
+            title={t.dashboard.loadAbnormalAlertsError}
             message={error}
             onRetry={refetch}
             className="border-0 shadow-none"
@@ -117,22 +119,23 @@ export function AbnormalAlertsTable({ onDataLoaded }: AbnormalAlertsTableProps) 
             columns={columns}
             data={topAlerts}
             rowKey={(row) => `${row.vehicleNo}-${row.date}`}
-            caption="Abnormal fuel consumption alerts"
-            emptyMessage="No abnormal fuel alerts in this date range."
+            caption={t.dashboard.abnormalAlertsTitle}
+            emptyMessage={t.dashboard.noAbnormalAlerts}
           />
         )}
       </div>
 
       <Card.Footer className="bg-offwhite/60">
         <span className="text-xs text-ink-muted">
-          Showing {topAlerts.length} of {data?.length ?? 0} alerts
+          {t.common.showing} {topAlerts.length} {t.common.of} {data?.length ?? 0}{' '}
+          {t.dashboard.showingOfAlerts}
         </span>
         <Link
           href={ROUTES.ALERTS}
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-ocean-strong transition-colors hover:text-royal"
         >
-          <span>View All Alerts</span>
-          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>{t.dashboard.viewAllAlerts}</span>
+          <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden="true" />
         </Link>
       </Card.Footer>
     </Card>

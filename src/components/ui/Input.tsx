@@ -51,7 +51,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
         <div className="relative flex items-center">
           {leftIcon ? (
             <span
-              className="pointer-events-none absolute left-3 inline-flex items-center text-gray-400"
+              className="pointer-events-none absolute start-3 inline-flex items-center text-gray-400"
               aria-hidden="true"
             >
               {leftIcon}
@@ -72,8 +72,8 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
               error
                 ? 'border-danger focus:border-danger focus:ring-danger/20'
                 : 'border-line hover:border-slate focus:border-ocean focus:ring-ocean/20',
-              leftIcon && 'pl-9',
-              rightIcon && 'pr-9',
+              leftIcon && 'ps-9',
+              rightIcon && 'pe-9',
               className
             )}
             {...props}
@@ -81,7 +81,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
 
           {rightIcon ? (
             <span
-              className="pointer-events-none absolute right-3 inline-flex items-center text-gray-400"
+              className="pointer-events-none absolute end-3 inline-flex items-center text-gray-400"
               aria-hidden="true"
             >
               {rightIcon}

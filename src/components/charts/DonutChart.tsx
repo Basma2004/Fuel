@@ -48,7 +48,7 @@ export function DonutChart({
   height = 230,
 }: DonutChartProps) {
   return (
-    <div className="relative w-full" style={{ height }}>
+    <div dir="ltr" className="relative w-full" style={{ height }}>
       <ResponsiveContainer width="100%" height="100%">
         <PieChart>
           <Pie

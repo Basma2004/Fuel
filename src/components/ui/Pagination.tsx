@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { useTranslation } from '@/components/providers/LanguageProvider';
 import { cn } from '@/lib/utils';
 
 export interface PaginationProps {
@@ -47,6 +48,8 @@ export function Pagination({
   pageSize,
   className,
 }: PaginationProps) {
+  const { t } = useTranslation();
+
   if (totalPages <= 1 && totalItems === undefined) {
     return null;
   }
@@ -75,14 +78,15 @@ export function Pagination({
     >
       {rangeStart !== null && rangeEnd !== null && totalItems !== undefined ? (
         <p className="text-xs text-gray-500">
-          Showing <span className="font-medium text-gray-700">{rangeStart}</span> to{' '}
-          <span className="font-medium text-gray-700">{rangeEnd}</span> of{' '}
-          <span className="font-medium text-gray-700">{totalItems}</span> results
+          {t.common.showing} <span className="font-medium text-gray-700">{rangeStart}</span>{' '}
+          {t.common.to} <span className="font-medium text-gray-700">{rangeEnd}</span>{' '}
+          {t.common.of} <span className="font-medium text-gray-700">{totalItems}</span>{' '}
+          {t.common.results}
         </p>
       ) : (
         <p className="text-xs text-gray-500">
-          Page <span className="font-medium text-gray-700">{currentPage}</span> of{' '}
-          <span className="font-medium text-gray-700">{safeTotalPages}</span>
+          {t.common.page} <span className="font-medium text-gray-700">{currentPage}</span>{' '}
+          {t.common.of} <span className="font-medium text-gray-700">{safeTotalPages}</span>
         </p>
       )}
 
@@ -91,15 +95,15 @@ export function Pagination({
           type="button"
           onClick={() => onPageChange(currentPage - 1)}
           disabled={currentPage <= 1}
-          aria-label="Go to previous page"
+          aria-label={t.common.previous}
           className={cn(
             'inline-flex h-8 items-center gap-1 rounded-btn border border-gray-300 bg-white px-2.5 text-xs font-medium text-gray-700',
             'transition-colors hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500',
             'disabled:pointer-events-none disabled:opacity-40'
           )}
         >
-          <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
-          <span className="hidden sm:inline">Previous</span>
+          <ChevronLeft className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden="true" />
+          <span className="hidden sm:inline">{t.common.previous}</span>
         </button>
 
         <div className="flex items-center gap-1">
@@ -137,15 +141,15 @@ export function Pagination({
           type="button"
           onClick={() => onPageChange(currentPage + 1)}
           disabled={currentPage >= safeTotalPages}
-          aria-label="Go to next page"
+          aria-label={t.common.next}
           className={cn(
             'inline-flex h-8 items-center gap-1 rounded-btn border border-gray-300 bg-white px-2.5 text-xs font-medium text-gray-700',
             'transition-colors hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500',
             'disabled:pointer-events-none disabled:opacity-40'
           )}
         >
-          <span className="hidden sm:inline">Next</span>
-          <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+          <span className="hidden sm:inline">{t.common.next}</span>
+          <ChevronRight className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden="true" />
         </button>
       </div>
     </nav>

@@ -7,7 +7,11 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "setup:live-dashboard": "npm --prefix \"Live Monitoring Dashboard\" ci",
+    "build:live-dashboard": "npm --prefix \"Live Monitoring Dashboard\" run build -- --outDir ../public/live-monitoring-dashboard --emptyOutDir",
+    "dev:live-dashboard": "npm --prefix \"Live Monitoring Dashboard\" run dev",
+    "api:live-dashboard": "node \"Live Monitoring Dashboard/server/start-api.cjs\""
   },
   "dependencies": {
     "clsx": "^2.1.1",

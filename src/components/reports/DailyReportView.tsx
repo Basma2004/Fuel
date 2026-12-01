@@ -80,7 +80,6 @@ export function DailyReportView() {
 
   const { data, loading, error, refetch } = useSimulatedFetch(() => api.getDailyReport(), []);
 
-  // Completed trips for the selected single day
   const dayTrips = useMemo(() => {
     return (data ?? []).filter((row) => !selectedDay || row.date === selectedDay);
   }, [data, selectedDay]);
@@ -318,7 +317,6 @@ export function DailyReportView() {
       }
       filterControls={
         <>
-          {/* Day-only Picker */}
           <label className="inline-flex h-10 items-center gap-2 rounded-xl border border-line bg-white px-3 text-sm font-medium text-ink shadow-sm transition-colors hover:border-slate focus-within:border-ocean focus-within:ring-2 focus-within:ring-ocean/20">
             <Calendar className="h-4 w-4 shrink-0 text-ocean-strong" aria-hidden="true" />
             <span className="sr-only">Filter by Day</span>
@@ -331,7 +329,6 @@ export function DailyReportView() {
             />
           </label>
 
-          {/* Vehicle Group Filter */}
           <Select
             aria-label="Filter by vehicle group"
             value={selectedGroup}
@@ -340,7 +337,6 @@ export function DailyReportView() {
             wrapperClassName="w-full sm:w-48"
           />
 
-          {/* Specific Vehicle Filter */}
           <Select
             aria-label="Filter by specific vehicle"
             value={selectedVehicle}

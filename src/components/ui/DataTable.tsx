@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
+import { useTranslation } from '@/components/providers/LanguageProvider';
 import { cn } from '@/lib/utils';
 import { EmptyState } from './EmptyState';
 
@@ -65,9 +66,9 @@ function compareValues(a: unknown, b: unknown, direction: SortDirection): number
 }
 
 const alignClasses = {
-  left: 'text-left',
+  left: 'text-start',
   center: 'text-center',
-  right: 'text-right',
+  right: 'text-end',
 } as const;
 
 export function DataTable<T>({
@@ -78,10 +79,11 @@ export function DataTable<T>({
   rowKey,
   rowClassName,
   onRowClick,
-  emptyMessage = 'No records available.',
+  emptyMessage,
   caption,
   className,
 }: DataTableProps<T>) {
+  const { t } = useTranslation();
   const [sortState, setSortState] = useState<SortState | null>(defaultSort ?? null);
 
   const handleSort = (col: DataTableColumn<T>) => {
@@ -169,7 +171,11 @@ export function DataTable<T>({
           {sortedData.length === 0 ? (
             <tr>
               <td colSpan={columns.length} className="p-2">
-                <EmptyState compact title="No records found" message={emptyMessage} />
+                <EmptyState
+                  compact
+                  title={t.common.noDataTitle}
+                  message={emptyMessage ?? t.common.noRecords}
+                />
               </td>
             </tr>
           ) : (

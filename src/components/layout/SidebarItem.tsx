@@ -60,8 +60,8 @@ export function SidebarItem({
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500',
         isCollapsed && 'justify-center px-2',
         isActive
-          ? 'border-r-2 border-ocean bg-primary-50 font-semibold text-ocean-strong'
-          : 'border-r-2 border-transparent font-medium text-ink-muted hover:bg-offwhite hover:text-ink'
+          ? 'border-e-2 border-ocean bg-primary-50 font-semibold text-ocean-strong'
+          : 'border-e-2 border-transparent font-medium text-ink-muted hover:bg-offwhite hover:text-ink'
       )}
     >
       <IconComponent

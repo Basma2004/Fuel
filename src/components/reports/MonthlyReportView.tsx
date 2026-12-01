@@ -543,7 +543,6 @@ export function MonthlyReportView() {
       }
       filterControls={
         <>
-          {/* By Vehicle / By Trip View Toggle */}
           <div
             role="tablist"
             aria-label="Monthly report grouping mode"
@@ -581,7 +580,6 @@ export function MonthlyReportView() {
             </button>
           </div>
 
-          {/* Month Filter */}
           <Select
             aria-label="Filter by month"
             value={selectedMonth}
@@ -590,7 +588,6 @@ export function MonthlyReportView() {
             wrapperClassName="w-full sm:w-44"
           />
 
-          {/* Vehicle Group Filter */}
           <Select
             aria-label="Filter by vehicle group"
             value={selectedGroup}
@@ -599,7 +596,6 @@ export function MonthlyReportView() {
             wrapperClassName="w-full sm:w-48"
           />
 
-          {/* Specific Vehicle Filter */}
           <Select
             aria-label="Filter by specific vehicle"
             value={selectedVehicle}

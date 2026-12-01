@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { Check, ClipboardList, Pencil, Plus, Search } from 'lucide-react';
+import { useTranslation } from '@/components/providers/LanguageProvider';
 import {
   Badge,
   Button,
@@ -14,6 +15,7 @@ import {
   type BadgeVariant,
 } from '@/components/ui';
 import { useSimulatedFetch } from '@/hooks/useSimulatedFetch';
+import { translateFleetGroup, translateVehicleType } from '@/lib/i18n';
 import { api } from '@/services/api';
 import { cn } from '@/lib/utils';
 import type { FuelTankConfig, VehicleProfile } from '@/types';
@@ -68,6 +70,7 @@ function createEmptyVehicle(nextIndex: number): {
 }
 
 export function ObjectRegisterView() {
+  const { lang, t } = useTranslation();
   const [profiles, setProfiles] = useState<VehicleProfile[]>([]);
   const [tankConfigs, setTankConfigs] = useState<FuelTankConfig[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -112,11 +115,13 @@ export function ObjectRegisterView() {
         p.vehicleNo.toLowerCase().includes(q) ||
         p.assignedDriver.toLowerCase().includes(q) ||
         p.fleetGroup.toLowerCase().includes(q) ||
+        translateFleetGroup(p.fleetGroup, lang).toLowerCase().includes(q) ||
         p.deviceIMEI.includes(q) ||
-        p.vehicleType.toLowerCase().includes(q)
+        p.vehicleType.toLowerCase().includes(q) ||
+        translateVehicleType(p.vehicleType, lang).toLowerCase().includes(q)
       );
     });
-  }, [profiles, searchQuery]);
+  }, [profiles, searchQuery, lang]);
 
   const activeDraft = useMemo(() => {
     if (isCreating) {
@@ -155,7 +160,7 @@ export function ObjectRegisterView() {
       setTankConfigs((prev) => [updatedTank, ...prev]);
       setIsCreating(false);
       setSelectedId(updatedProfile.id);
-      showFeedback(`Vehicle ${updatedProfile.vehicleNo} registered successfully.`);
+      showFeedback(`${t.register.createSuccessToast} ${updatedProfile.vehicleNo}`);
     } else {
       setProfiles((prev) =>
         prev.map((p) => (p.id === updatedProfile.id ? updatedProfile : p))
@@ -167,7 +172,7 @@ export function ObjectRegisterView() {
         }
         return [...prev, updatedTank];
       });
-      showFeedback(`Saved profile & tank configuration for ${updatedProfile.vehicleNo}.`);
+      showFeedback(`${t.register.saveSuccessToast} ${updatedProfile.vehicleNo}`);
     }
   };
 
@@ -185,22 +190,17 @@ export function ObjectRegisterView() {
     setTankConfigs((prev) => prev.filter((c) => c.vehicleId !== vehicleId));
     setSelectedId(remaining[0]?.id ?? null);
     showFeedback(
-      removed
-        ? `Removed vehicle ${removed.vehicleNo} from register.`
-        : 'Vehicle removed from register.',
+      `${t.register.deleteToast} ${removed?.vehicleNo ?? ''}`.trim(),
       'info'
     );
   };
 
   return (
     <div className="space-y-5">
-      {/* Page Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-bold text-ink">Object Register</h2>
-          <p className="mt-1 text-sm text-ink-muted">
-            Manage fleet vehicle profiles, driver assignments, GPS IMEI links, and fuel tank sensors.
-          </p>
+          <h2 className="text-xl font-bold text-ink">{t.register.title}</h2>
+          <p className="mt-1 text-sm text-ink-muted">{t.register.subtitle}</p>
         </div>
 
         <Button
@@ -208,11 +208,10 @@ export function ObjectRegisterView() {
           onClick={handleStartCreate}
           leftIcon={<Plus className="h-4 w-4" />}
         >
-          Add Vehicle
+          {t.register.addVehicle}
         </Button>
       </div>
 
-      {/* Live status feedback */}
       {feedback ? (
         <div
           role="status"
@@ -226,23 +225,22 @@ export function ObjectRegisterView() {
 
       {error ? (
         <ErrorState
-          title="Unable to load vehicle register"
+          title={t.register.loadError}
           message={error}
           onRetry={refetch}
         />
       ) : (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          {/* Left Panel (Master): Vehicle Profiles List */}
           <div className="lg:col-span-5">
             <Card
-              title={`Registered Vehicles (${profiles.length})`}
-              subtitle="Select an asset to inspect or edit configuration"
+              title={`${t.register.registeredVehicles} (${profiles.length})`}
+              subtitle={t.register.listSubtitle}
               noPadding
             >
               <div className="border-b border-line/70 p-4">
                 <Input
                   aria-label="Search registered vehicles"
-                  placeholder="Search vehicle, driver, group, IMEI..."
+                  placeholder={t.register.searchPlaceholder}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   leftIcon={<Search className="h-4 w-4" />}
@@ -254,8 +252,8 @@ export function ObjectRegisterView() {
               ) : filteredProfiles.length === 0 ? (
                 <EmptyState
                   compact
-                  title="No matching vehicles"
-                  message="Adjust your search or add a new vehicle."
+                  title={t.register.emptyTitle}
+                  message={t.register.emptyMessage}
                 />
               ) : (
                 <ul
@@ -270,8 +268,8 @@ export function ObjectRegisterView() {
                           className={cn(
                             'flex items-center justify-between gap-3 px-4 py-3.5 transition-colors',
                             isSelected
-                              ? 'border-l-2 border-ocean bg-primary-50/70'
-                              : 'border-l-2 border-transparent hover:bg-offwhite'
+                              ? 'border-s-2 border-ocean bg-primary-50/70'
+                              : 'border-s-2 border-transparent hover:bg-offwhite'
                           )}
                         >
                           <div className="min-w-0 flex-1">
@@ -283,16 +281,18 @@ export function ObjectRegisterView() {
                                 variant={getVehicleTypeBadgeVariant(vehicle.vehicleType)}
                                 size="sm"
                               >
-                                {vehicle.vehicleType}
+                                {translateVehicleType(vehicle.vehicleType, lang)}
                               </Badge>
                             </div>
 
                             <p className="mt-1 truncate text-xs text-ink-muted">
-                              {vehicle.fleetGroup} &middot; {vehicle.assignedDriver}
+                              {translateFleetGroup(vehicle.fleetGroup, lang)} &middot;{' '}
+                              {vehicle.assignedDriver}
                             </p>
 
                             <p className="mt-0.5 font-mono text-[11px] text-ink-muted">
-                              IMEI: {vehicle.deviceIMEI.slice(0, 6)}&hellip;{vehicle.deviceIMEI.slice(-4)}
+                              IMEI: {vehicle.deviceIMEI.slice(0, 6)}&hellip;
+                              {vehicle.deviceIMEI.slice(-4)}
                             </p>
                           </div>
 
@@ -302,7 +302,7 @@ export function ObjectRegisterView() {
                             onClick={() => handleSelectVehicle(vehicle.id)}
                             leftIcon={<Pencil className="h-3 w-3" />}
                           >
-                            {isSelected ? 'Editing' : 'View / Edit'}
+                            {isSelected ? t.register.editing : t.register.viewEdit}
                           </Button>
                         </div>
                       </li>
@@ -313,7 +313,6 @@ export function ObjectRegisterView() {
             </Card>
           </div>
 
-          {/* Right Panel (Detail): Vehicle Form */}
           <div className="lg:col-span-7">
             {loading ? (
               <Skeleton variant="chart" />
@@ -331,10 +330,11 @@ export function ObjectRegisterView() {
                 <span className="flex h-12 w-12 items-center justify-center rounded-full bg-mist text-slate">
                   <ClipboardList className="h-6 w-6" aria-hidden="true" />
                 </span>
-                <h3 className="mt-4 text-base font-semibold text-ink">No Vehicle Selected</h3>
+                <h3 className="mt-4 text-base font-semibold text-ink">
+                  {t.register.noSelectionTitle}
+                </h3>
                 <p className="mt-1 max-w-xs text-xs text-ink-muted">
-                  Choose a vehicle from the list on the left to edit its profile and fuel sensor
-                  setup, or register a new vehicle.
+                  {t.register.noSelectionMessage}
                 </p>
                 <div className="mt-5">
                   <Button
@@ -343,7 +343,7 @@ export function ObjectRegisterView() {
                     onClick={handleStartCreate}
                     leftIcon={<Plus className="h-4 w-4" />}
                   >
-                    Register New Vehicle
+                    {t.register.registerNewVehicle}
                   </Button>
                 </div>
               </Card>

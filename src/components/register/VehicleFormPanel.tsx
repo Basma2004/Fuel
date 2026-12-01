@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Bus,
   Car,
@@ -13,36 +13,21 @@ import {
   Truck,
   X,
 } from 'lucide-react';
+import { useTranslation } from '@/components/providers/LanguageProvider';
 import { Badge, Button, Card, Input, Select, Tabs } from '@/components/ui';
+import {
+  translateFleetGroup,
+  translateMapIcon,
+  translateSensorType,
+  translateVehicleType,
+} from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import type { FuelSensor, FuelTankConfig, VehicleProfile } from '@/types';
 
-const VEHICLE_TYPE_OPTIONS = [
-  { value: 'Truck', label: 'Truck' },
-  { value: 'Van', label: 'Van' },
-  { value: 'Car', label: 'Car' },
-  { value: 'Bus', label: 'Bus' },
-];
-
-const MAP_ICON_OPTIONS = [
-  { value: 'Truck', label: 'Truck Marker' },
-  { value: 'Van', label: 'Van Marker' },
-  { value: 'Default', label: 'Default GPS Pin' },
-];
-
-const FLEET_GROUP_OPTIONS = [
-  { value: 'Heavy Vehicles', label: 'Heavy Vehicles' },
-  { value: 'Light Vehicles', label: 'Light Vehicles' },
-  { value: 'Group A', label: 'Group A' },
-  { value: 'Group B', label: 'Group B' },
-];
-
-const SENSOR_TYPE_OPTIONS = [
-  { value: 'Capacitive', label: 'Capacitive Probe' },
-  { value: 'Ultrasonic', label: 'Ultrasonic Sensor' },
-  { value: 'CAN-BUS', label: 'CAN-BUS Reader' },
-  { value: 'Flow Meter', label: 'Inline Flow Meter' },
-];
+const RAW_VEHICLE_TYPES = ['Truck', 'Van', 'Car', 'Bus'] as const;
+const RAW_MAP_ICONS = ['Truck', 'Van', 'Default'] as const;
+const RAW_FLEET_GROUPS = ['Heavy Vehicles', 'Light Vehicles', 'Group A', 'Group B'] as const;
+const RAW_SENSOR_TYPES = ['Capacitive', 'Ultrasonic', 'CAN-BUS', 'Flow Meter'] as const;
 
 export const FLEET_DRIVERS = [
   { name: 'Rajesh Kumar', id: 'DRV-0042' },
@@ -99,11 +84,32 @@ export function VehicleFormPanel({
   onCancel,
   onDelete,
 }: VehicleFormPanelProps) {
+  const { lang, t } = useTranslation();
   const [activeTab, setActiveTab] = useState<'profile' | 'tank'>('profile');
   const [draftProfile, setDraftProfile] = useState<VehicleProfile>(profile);
   const [draftTank, setDraftTank] = useState<FuelTankConfig>(tankConfig);
   const [errors, setErrors] = useState<FormErrors>({});
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+
+  const vehicleTypeOptions = useMemo(
+    () => RAW_VEHICLE_TYPES.map((v) => ({ value: v, label: translateVehicleType(v, lang) })),
+    [lang]
+  );
+
+  const mapIconOptions = useMemo(
+    () => RAW_MAP_ICONS.map((v) => ({ value: v, label: translateMapIcon(v, lang) })),
+    [lang]
+  );
+
+  const fleetGroupOptions = useMemo(
+    () => RAW_FLEET_GROUPS.map((v) => ({ value: v, label: translateFleetGroup(v, lang) })),
+    [lang]
+  );
+
+  const sensorTypeOptions = useMemo(
+    () => RAW_SENSOR_TYPES.map((v) => ({ value: v, label: translateSensorType(v, lang) })),
+    [lang]
+  );
 
   useEffect(() => {
     setDraftProfile(profile);
@@ -121,24 +127,24 @@ export function VehicleFormPanel({
 
     const cleanPlate = draftProfile.vehicleNo.trim().toUpperCase();
     if (!cleanPlate) {
-      nextErrors.vehicleNo = 'Vehicle number is required.';
+      nextErrors.vehicleNo = t.register.errors.vehicleNoRequired;
     } else if (!/^[A-Z]{2}\d{2}[A-Z]{1,2}\d{4}$/.test(cleanPlate)) {
-      nextErrors.vehicleNo = 'Use standard format (e.g., MH12AB1234).';
+      nextErrors.vehicleNo = t.register.errors.vehicleNoFormat;
     }
 
     const cleanImei = draftProfile.deviceIMEI.trim();
     if (!cleanImei) {
-      nextErrors.deviceIMEI = 'Device IMEI is required.';
+      nextErrors.deviceIMEI = t.register.errors.imeiRequired;
     } else if (!/^\d{15}$/.test(cleanImei)) {
-      nextErrors.deviceIMEI = 'Device IMEI must be exactly 15 numeric digits.';
+      nextErrors.deviceIMEI = t.register.errors.imeiFormat;
     }
 
     if (!Number.isFinite(draftTank.length) || draftTank.length < 10 || draftTank.length > 500) {
-      nextErrors.length = 'Length must be between 10 and 500 cm.';
+      nextErrors.length = t.register.errors.lengthRange;
     }
 
     if (!Number.isFinite(draftTank.width) || draftTank.width < 10 || draftTank.width > 300) {
-      nextErrors.width = 'Width must be between 10 and 300 cm.';
+      nextErrors.width = t.register.errors.widthRange;
     }
 
     if (
@@ -146,14 +152,14 @@ export function VehicleFormPanel({
       draftTank.totalVolume < 20 ||
       draftTank.totalVolume > 2000
     ) {
-      nextErrors.totalVolume = 'Total volume must be between 20 and 2000 liters.';
+      nextErrors.totalVolume = t.register.errors.volumeRange;
     }
 
     const hasInvalidSensor = draftTank.sensors.some(
       (s) => !s.sensorId.trim() || !s.sensorType.trim() || !s.installedDate.trim()
     );
     if (hasInvalidSensor) {
-      nextErrors.sensors = 'Complete Sensor ID, Type, and Install Date for every sensor row.';
+      nextErrors.sensors = t.register.errors.sensorsIncomplete;
     }
 
     return nextErrors;
@@ -249,7 +255,6 @@ export function VehicleFormPanel({
 
   return (
     <Card noPadding>
-      {/* Panel Header */}
       <Card.Header>
         <div className="flex flex-wrap items-center justify-between gap-3 w-full">
           <div className="flex items-center gap-3 min-w-0">
@@ -266,12 +271,12 @@ export function VehicleFormPanel({
               <div className="flex items-center gap-2">
                 <h3 className="truncate text-base font-bold text-ink">
                   {isCreating
-                    ? 'Register New Vehicle'
-                    : draftProfile.vehicleNo || 'Vehicle Details'}
+                    ? t.register.registerNewVehicle
+                    : draftProfile.vehicleNo || t.register.title}
                 </h3>
                 {isCreating ? (
                   <Badge variant="info" size="sm">
-                    New Asset
+                    {t.register.newAsset}
                   </Badge>
                 ) : (
                   <Badge variant="neutral" size="sm">
@@ -279,29 +284,21 @@ export function VehicleFormPanel({
                   </Badge>
                 )}
               </div>
-              <p className="mt-0.5 text-xs text-ink-muted">
-                Configure fleet assignment, GPS IMEI, tank dimensions, and fuel sensors.
-              </p>
+              <p className="mt-0.5 text-xs text-ink-muted">{t.register.formSubtitle}</p>
             </div>
           </div>
 
           {!isCreating && onDelete ? (
             confirmingDelete ? (
               <div className="flex items-center gap-2">
-                <span className="text-xs font-medium text-danger-dark">Delete asset?</span>
-                <Button
-                  variant="danger"
-                  size="sm"
-                  onClick={() => onDelete(draftProfile.id)}
-                >
-                  Confirm Delete
+                <span className="text-xs font-medium text-danger-dark">
+                  {t.register.deleteConfirmPrompt}
+                </span>
+                <Button variant="danger" size="sm" onClick={() => onDelete(draftProfile.id)}>
+                  {t.register.confirmDelete}
                 </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setConfirmingDelete(false)}
-                >
-                  Keep
+                <Button variant="ghost" size="sm" onClick={() => setConfirmingDelete(false)}>
+                  {t.register.keep}
                 </Button>
               </div>
             ) : (
@@ -312,7 +309,7 @@ export function VehicleFormPanel({
                 className="text-danger hover:bg-danger-light hover:text-danger-dark"
                 leftIcon={<Trash2 className="h-4 w-4" />}
               >
-                Delete Vehicle
+                {t.register.deleteVehicle}
               </Button>
             )
           ) : null}
@@ -320,22 +317,18 @@ export function VehicleFormPanel({
       </Card.Header>
 
       <form onSubmit={handleSubmit} noValidate>
-        {/* Tab Switcher */}
         <div className="border-b border-line/70 px-5 pt-3">
           <Tabs
             tabs={[
               {
                 key: 'profile',
-                label: '1. Vehicle Profile & Assignment',
+                label: t.register.tabProfile,
                 badge: profileErrorCount > 0 ? `${profileErrorCount}!` : undefined,
               },
               {
                 key: 'tank',
-                label: '2. Fuel Tank & Sensor Config',
-                badge:
-                  tankErrorCount > 0
-                    ? `${tankErrorCount}!`
-                    : draftTank.sensors.length,
+                label: t.register.tabTank,
+                badge: tankErrorCount > 0 ? `${tankErrorCount}!` : draftTank.sensors.length,
               },
             ]}
             activeKey={activeTab}
@@ -344,12 +337,11 @@ export function VehicleFormPanel({
           />
         </div>
 
-        {/* Form Body */}
         <Card.Body className="space-y-5">
           {activeTab === 'profile' ? (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Input
-                label="Vehicle No."
+                label={t.register.vehicleNoLabel}
                 placeholder="e.g., MH12AB1234"
                 required
                 value={draftProfile.vehicleNo}
@@ -361,45 +353,45 @@ export function VehicleFormPanel({
                   setErrors((prev) => ({ ...prev, vehicleNo: undefined }));
                 }}
                 error={errors.vehicleNo}
-                helperText="Format: XX00XX0000"
+                helperText={t.register.vehicleNoHelper}
               />
 
               <Select
-                label="Vehicle Type"
+                label={t.register.vehicleTypeLabel}
                 required
                 value={draftProfile.vehicleType}
                 onChange={(e) =>
                   setDraftProfile((prev) => ({ ...prev, vehicleType: e.target.value }))
                 }
-                options={VEHICLE_TYPE_OPTIONS}
+                options={vehicleTypeOptions}
               />
 
               <div className="flex items-end gap-3">
                 <Select
-                  label="Custom Map Icon"
+                  label={t.register.mapIconLabel}
                   value={draftProfile.mapIcon}
                   onChange={(e) =>
                     setDraftProfile((prev) => ({ ...prev, mapIcon: e.target.value }))
                   }
-                  options={MAP_ICON_OPTIONS}
+                  options={mapIconOptions}
                   wrapperClassName="flex-1"
                 />
                 <MapIconPreview icon={draftProfile.mapIcon} />
               </div>
 
               <Select
-                label="Fleet Grouping"
+                label={t.register.fleetGroupLabel}
                 required
                 value={draftProfile.fleetGroup}
                 onChange={(e) =>
                   setDraftProfile((prev) => ({ ...prev, fleetGroup: e.target.value }))
                 }
-                options={FLEET_GROUP_OPTIONS}
+                options={fleetGroupOptions}
               />
 
               <Input
-                label="Device IMEI (Connectivity)"
-                placeholder="15-digit GPS IMEI"
+                label={t.register.imeiLabel}
+                placeholder={t.register.imeiPlaceholder}
                 required
                 inputMode="numeric"
                 maxLength={15}
@@ -410,27 +402,26 @@ export function VehicleFormPanel({
                   setErrors((prev) => ({ ...prev, deviceIMEI: undefined }));
                 }}
                 error={errors.deviceIMEI}
-                helperText={`${draftProfile.deviceIMEI.length}/15 numeric digits`}
+                helperText={`${draftProfile.deviceIMEI.length}/15 ${t.register.imeiDigitsHelper}`}
               />
 
               <Select
-                label="Assigned Driver Link"
+                label={t.register.driverLabel}
                 value={draftProfile.assignedDriver}
                 onChange={(e) => handleDriverChange(e.target.value)}
                 options={FLEET_DRIVERS.map((d) => ({
                   value: d.name,
                   label: `${d.name} (${d.id})`,
                 }))}
-                helperText={`Linked ID: ${draftProfile.driverId}`}
+                helperText={`${t.register.linkedIdPrefix} ${draftProfile.driverId}`}
               />
             </div>
           ) : (
             <div className="space-y-5">
-              {/* Tank Count & Shape Radios */}
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <fieldset className="space-y-2">
                   <legend className="text-sm font-medium text-gray-700">
-                    Tank Count <span className="text-danger">*</span>
+                    {t.register.tankCountLabel} <span className="text-danger">*</span>
                   </legend>
                   <div className="grid grid-cols-2 gap-2.5">
                     {(['single', 'multi'] as const).map((option) => {
@@ -439,7 +430,7 @@ export function VehicleFormPanel({
                         <label
                           key={option}
                           className={cn(
-                            'flex cursor-pointer items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-medium capitalize transition-colors focus-within:ring-2 focus-within:ring-ocean focus-within:ring-offset-1',
+                            'flex cursor-pointer items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-medium transition-colors focus-within:ring-2 focus-within:ring-ocean focus-within:ring-offset-1',
                             checked
                               ? 'border-ocean bg-primary-50 text-ocean-strong'
                               : 'border-line bg-white text-ink-muted hover:bg-offwhite'
@@ -456,7 +447,9 @@ export function VehicleFormPanel({
                             className="sr-only"
                           />
                           {checked ? <Check className="h-4 w-4" aria-hidden="true" /> : null}
-                          <span>{option === 'single' ? 'Single Tank' : 'Multi Tank'}</span>
+                          <span>
+                            {option === 'single' ? t.register.singleTank : t.register.multiTank}
+                          </span>
                         </label>
                       );
                     })}
@@ -465,7 +458,7 @@ export function VehicleFormPanel({
 
                 <fieldset className="space-y-2">
                   <legend className="text-sm font-medium text-gray-700">
-                    Tank Shape <span className="text-danger">*</span>
+                    {t.register.tankShapeLabel} <span className="text-danger">*</span>
                   </legend>
                   <div className="grid grid-cols-2 gap-2.5">
                     {(['regular', 'irregular'] as const).map((option) => {
@@ -474,7 +467,7 @@ export function VehicleFormPanel({
                         <label
                           key={option}
                           className={cn(
-                            'flex cursor-pointer items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-medium capitalize transition-colors focus-within:ring-2 focus-within:ring-ocean focus-within:ring-offset-1',
+                            'flex cursor-pointer items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-medium transition-colors focus-within:ring-2 focus-within:ring-ocean focus-within:ring-offset-1',
                             checked
                               ? 'border-ocean bg-primary-50 text-ocean-strong'
                               : 'border-line bg-white text-ink-muted hover:bg-offwhite'
@@ -491,7 +484,9 @@ export function VehicleFormPanel({
                             className="sr-only"
                           />
                           {checked ? <Check className="h-4 w-4" aria-hidden="true" /> : null}
-                          <span>{option}</span>
+                          <span>
+                            {option === 'regular' ? t.register.regular : t.register.irregular}
+                          </span>
                         </label>
                       );
                     })}
@@ -499,10 +494,9 @@ export function VehicleFormPanel({
                 </fieldset>
               </div>
 
-              {/* Dimensions & Volume */}
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <Input
-                  label="Length (cm)"
+                  label={t.register.lengthLabel}
                   type="number"
                   min={10}
                   max={500}
@@ -517,7 +511,7 @@ export function VehicleFormPanel({
                 />
 
                 <Input
-                  label="Width (cm)"
+                  label={t.register.widthLabel}
                   type="number"
                   min={10}
                   max={300}
@@ -532,7 +526,7 @@ export function VehicleFormPanel({
                 />
 
                 <Input
-                  label="Total Volume (L)"
+                  label={t.register.volumeLabel}
                   type="number"
                   min={20}
                   max={2000}
@@ -547,13 +541,12 @@ export function VehicleFormPanel({
                 />
               </div>
 
-              {/* Installed Fuel Sensors Sub-form */}
               <div className="rounded-xl border border-line/80 bg-offwhite p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <Gauge className="h-4 w-4 text-ocean-strong" aria-hidden="true" />
                     <h4 className="text-sm font-semibold text-ink">
-                      Installed Fuel Sensors ({draftTank.sensors.length})
+                      {t.register.sensorsTitle} ({draftTank.sensors.length})
                     </h4>
                   </div>
 
@@ -563,7 +556,7 @@ export function VehicleFormPanel({
                     onClick={handleAddSensor}
                     leftIcon={<Plus className="h-3.5 w-3.5" />}
                   >
-                    Add Sensor
+                    {t.register.addSensor}
                   </Button>
                 </div>
 
@@ -574,8 +567,8 @@ export function VehicleFormPanel({
                 ) : null}
 
                 {draftTank.sensors.length === 0 ? (
-                  <p className="mt-3 text-center text-xs text-ink-muted py-4">
-                    No sensors registered yet. Click &ldquo;Add Sensor&rdquo; to register an installed fuel sensor.
+                  <p className="mt-3 py-4 text-center text-xs text-ink-muted">
+                    {t.register.noSensorsMessage}
                   </p>
                 ) : (
                   <div className="mt-3 space-y-3">
@@ -585,7 +578,7 @@ export function VehicleFormPanel({
                         className="grid grid-cols-1 items-end gap-3 rounded-xl border border-line bg-white p-3 sm:grid-cols-12"
                       >
                         <Input
-                          label="Sensor ID"
+                          label={t.register.sensorIdLabel}
                           value={sensor.sensorId}
                           onChange={(e) =>
                             handleUpdateSensor(idx, 'sensorId', e.target.value.toUpperCase())
@@ -595,15 +588,15 @@ export function VehicleFormPanel({
                         />
 
                         <Select
-                          label="Sensor Type"
+                          label={t.register.sensorTypeLabel}
                           value={sensor.sensorType}
                           onChange={(e) => handleUpdateSensor(idx, 'sensorType', e.target.value)}
-                          options={SENSOR_TYPE_OPTIONS}
+                          options={sensorTypeOptions}
                           wrapperClassName="sm:col-span-4"
                         />
 
                         <Input
-                          label="Installed Date"
+                          label={t.register.installedDateLabel}
                           type="date"
                           value={sensor.installedDate}
                           onChange={(e) =>
@@ -631,13 +624,12 @@ export function VehicleFormPanel({
           )}
         </Card.Body>
 
-        {/* Form Footer Actions */}
         <Card.Footer className="bg-offwhite/60">
           <Button variant="secondary" onClick={handleReset}>
-            Cancel
+            {t.common.cancel}
           </Button>
           <Button type="submit" variant="primary" leftIcon={<Save className="h-4 w-4" />}>
-            {isCreating ? 'Register Vehicle' : 'Save Changes'}
+            {isCreating ? t.register.registerNewVehicle : t.common.saveChanges}
           </Button>
         </Card.Footer>
       </form>

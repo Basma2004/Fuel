@@ -11,6 +11,8 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import { useTranslation } from '@/components/providers/LanguageProvider';
+import { translateMonthLabel } from '@/lib/i18n';
 import type { MonthlyComparison } from '@/types';
 import { formatCurrency, formatNumber } from '@/lib/utils';
 import { ChartCard } from './ChartCard';
@@ -32,14 +34,10 @@ interface CustomTooltipProps {
     color?: string;
     name?: string;
   }>;
+  ltrUnit: string;
 }
 
-const COMPARISON_TABS = [
-  { key: 'monthly', label: 'Monthly' },
-  { key: 'quarterly', label: 'Quarterly' },
-];
-
-function BarTooltip({ active, label, payload }: CustomTooltipProps) {
+function BarTooltip({ active, label, payload, ltrUnit }: CustomTooltipProps) {
   if (!active || !payload || payload.length === 0) return null;
 
   return (
@@ -60,7 +58,7 @@ function BarTooltip({ active, label, payload }: CustomTooltipProps) {
                 {entry.name}
               </span>
               <span className="font-semibold text-ink">
-                {isCost ? formatCurrency(val) : `${formatNumber(val)} Ltr`}
+                {isCost ? formatCurrency(val) : `${formatNumber(val)} ${ltrUnit}`}
               </span>
             </div>
           );
@@ -77,11 +75,23 @@ export function BarChart({
   loading = false,
   className,
 }: BarChartProps) {
+  const { lang, t } = useTranslation();
   const [viewMode, setViewMode] = useState<'monthly' | 'quarterly'>('monthly');
+
+  const comparisonTabs = useMemo(
+    () => [
+      { key: 'monthly', label: t.dashboard.monthly },
+      { key: 'quarterly', label: t.dashboard.quarterly },
+    ],
+    [t]
+  );
 
   const chartData = useMemo<MonthlyComparison[]>(() => {
     if (viewMode === 'monthly') {
-      return data;
+      return data.map((item) => ({
+        ...item,
+        month: translateMonthLabel(item.month, lang),
+      }));
     }
 
     const quarters: MonthlyComparison[] = [];
@@ -94,89 +104,93 @@ export function BarChart({
       });
     }
     return quarters;
-  }, [data, viewMode]);
+  }, [data, viewMode, lang]);
 
   return (
     <ChartCard
       title={title}
       subtitle={subtitle}
-      tabs={COMPARISON_TABS}
+      tabs={comparisonTabs}
       activeTab={viewMode}
       onTabChange={(key) => setViewMode(key === 'quarterly' ? 'quarterly' : 'monthly')}
       loading={loading}
       ariaLabel={`${title} (${viewMode} view)`}
       className={className}
     >
-      <ResponsiveContainer width="100%" height={300}>
-        <RechartsBarChart
-          data={chartData}
-          margin={{ top: 10, right: 8, left: 0, bottom: 4 }}
-          barGap={4}
-        >
-          <CartesianGrid strokeDasharray="3 3" stroke="#DDE3EA" vertical={false} />
-          <XAxis
-            dataKey="month"
-            tick={{ fontSize: 11, fill: '#4A5872' }}
-            tickLine={false}
-            axisLine={{ stroke: '#DDE3EA' }}
-          />
-          <YAxis
-            yAxisId="left"
-            tick={{ fontSize: 11, fill: '#4A5872' }}
-            tickLine={false}
-            axisLine={false}
-            width={52}
-            tickFormatter={(val: number) => `${Math.round(val / 1000)}k L`}
-          />
-          <YAxis
-            yAxisId="right"
-            orientation="right"
-            tick={{ fontSize: 11, fill: '#4A5872' }}
-            tickLine={false}
-            axisLine={false}
-            width={54}
-            tickFormatter={(val: number) => `₹${(val / 100000).toFixed(0)}L`}
-          />
-          <Tooltip content={<BarTooltip />} cursor={{ fill: '#EEF2F6', opacity: 0.6 }} />
-          <Legend
-            wrapperStyle={{ fontSize: '12px', paddingTop: '10px' }}
-            iconType="circle"
-            iconSize={8}
-          />
-          <Bar
-            yAxisId="left"
-            dataKey="consumption"
-            name="Consumption (Ltr)"
-            fill="#2A7EBD"
-            radius={[6, 6, 0, 0]}
-            maxBarSize={24}
-          />
-          <Bar
-            yAxisId="right"
-            dataKey="cost"
-            name="Fuel Cost (₹)"
-            fill="#C98A1B"
-            radius={[6, 6, 0, 0]}
-            maxBarSize={24}
-          />
-        </RechartsBarChart>
-      </ResponsiveContainer>
+      <div dir="ltr" className="w-full">
+        <ResponsiveContainer width="100%" height={300}>
+          <RechartsBarChart
+            data={chartData}
+            margin={{ top: 10, right: 8, left: 0, bottom: 4 }}
+            barGap={4}
+          >
+            <CartesianGrid strokeDasharray="3 3" stroke="#DDE3EA" vertical={false} />
+            <XAxis
+              dataKey="month"
+              tick={{ fontSize: 11, fill: '#4A5872' }}
+              tickLine={false}
+              axisLine={{ stroke: '#DDE3EA' }}
+            />
+            <YAxis
+              yAxisId="left"
+              tick={{ fontSize: 11, fill: '#4A5872' }}
+              tickLine={false}
+              axisLine={false}
+              width={52}
+              tickFormatter={(val: number) => `${Math.round(val / 1000)}k L`}
+            />
+            <YAxis
+              yAxisId="right"
+              orientation="right"
+              tick={{ fontSize: 11, fill: '#4A5872' }}
+              tickLine={false}
+              axisLine={false}
+              width={54}
+              tickFormatter={(val: number) => `₹${(val / 100000).toFixed(0)}L`}
+            />
+            <Tooltip
+              content={<BarTooltip ltrUnit={t.common.ltr} />}
+              cursor={{ fill: '#EEF2F6', opacity: 0.6 }}
+            />
+            <Legend
+              wrapperStyle={{ fontSize: '12px', paddingTop: '10px' }}
+              iconType="circle"
+              iconSize={8}
+            />
+            <Bar
+              yAxisId="left"
+              dataKey="consumption"
+              name={t.dashboard.consumptionSeries}
+              fill="#2A7EBD"
+              radius={[6, 6, 0, 0]}
+              maxBarSize={24}
+            />
+            <Bar
+              yAxisId="right"
+              dataKey="cost"
+              name={t.dashboard.costSeries}
+              fill="#C98A1B"
+              radius={[6, 6, 0, 0]}
+              maxBarSize={24}
+            />
+          </RechartsBarChart>
+        </ResponsiveContainer>
+      </div>
 
-      {/* Visually hidden accessible data table for screen readers */}
       <table className="sr-only">
-        <caption>{title} comparison data</caption>
+        <caption>{title}</caption>
         <thead>
           <tr>
             <th scope="col">Period</th>
-            <th scope="col">Consumption (Ltr)</th>
-            <th scope="col">Fuel Cost (INR)</th>
+            <th scope="col">{t.dashboard.consumptionSeries}</th>
+            <th scope="col">{t.dashboard.costSeries}</th>
           </tr>
         </thead>
         <tbody>
           {chartData.map((row) => (
             <tr key={row.month}>
               <td>{row.month}</td>
-              <td>{formatNumber(row.consumption)} Ltr</td>
+              <td>{formatNumber(row.consumption)} {t.common.ltr}</td>
               <td>{formatCurrency(row.cost)}</td>
             </tr>
           ))}

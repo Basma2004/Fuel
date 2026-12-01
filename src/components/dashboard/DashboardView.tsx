@@ -2,6 +2,7 @@
 
 import React, { useCallback, useRef, useState } from 'react';
 import { AreaChart, BarChart } from '@/components/charts';
+import { useTranslation } from '@/components/providers/LanguageProvider';
 import { ErrorState, toast } from '@/components/ui';
 import { useSimulatedFetch } from '@/hooks/useSimulatedFetch';
 import { api } from '@/services/api';
@@ -23,6 +24,7 @@ function escapeCsvCell(value: string | number): string {
 
 export function DashboardView() {
   const filters = useAppStore((s) => s.filters);
+  const { t } = useTranslation();
 
   const [exporting, setExporting] = useState(false);
   const [exportedRecently, setExportedRecently] = useState(false);
@@ -98,7 +100,7 @@ export function DashboardView() {
         );
       });
 
-      const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const blob = new Blob([`\uFEFF${lines.join('\n')}`], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
@@ -110,14 +112,13 @@ export function DashboardView() {
 
       setExporting(false);
       setExportedRecently(true);
-      toast.success('Dashboard report exported successfully.');
+      toast.success(t.dashboard.exportSuccessToast);
       setTimeout(() => setExportedRecently(false), 2500);
     }, 300);
   };
 
   return (
     <div className="space-y-6">
-      {/* 1. Dashboard Header Controls */}
       <FleetFilterBar
         onExport={handleExportReport}
         exporting={exporting}
@@ -125,14 +126,12 @@ export function DashboardView() {
         ariaLabel="Dashboard filters and actions"
       />
 
-      {/* 2. Top 5 KPI Cards */}
       <KPIGrid onDataLoaded={handleKpisLoaded} />
 
-      {/* 3. Charts Row 1: Fuel Consumption Trend + Fuel Cost Trend */}
       {chartsError ? (
         <ErrorState
           compact
-          title="Unable to load analytics charts"
+          title={t.dashboard.loadChartsError}
           message={chartsError}
           onRetry={refetchCharts}
         />
@@ -143,8 +142,8 @@ export function DashboardView() {
             className="grid grid-cols-1 gap-6 lg:grid-cols-2"
           >
             <AreaChart
-              title="Fuel Consumption Trend (Liters)"
-              subtitle="Daily fleet fuel volume burned"
+              title={t.dashboard.consumptionTrendTitle}
+              subtitle={t.dashboard.consumptionTrendSubtitle}
               data={chartsData?.consumptionTrend ?? []}
               color="#2A7EBD"
               valueType="liters"
@@ -152,8 +151,8 @@ export function DashboardView() {
             />
 
             <AreaChart
-              title="Fuel Cost Trend (₹)"
-              subtitle="Daily fleet fuel expenditure in INR"
+              title={t.dashboard.costTrendTitle}
+              subtitle={t.dashboard.costTrendSubtitle}
               data={chartsData?.costTrend ?? []}
               color="#48B0B8"
               valueType="currency"
@@ -161,14 +160,13 @@ export function DashboardView() {
             />
           </section>
 
-          {/* 4. Charts Row 2: Monthly Comparison (2 cols) + Fuel Summary Donut (1 col) */}
           <section
             aria-label="Monthly comparison and fuel type summary"
             className="grid grid-cols-1 gap-6 xl:grid-cols-3"
           >
             <BarChart
-              title="Monthly Comparison"
-              subtitle="Fuel consumption (Ltr) vs. total fuel spend (₹)"
+              title={t.dashboard.monthlyComparisonTitle}
+              subtitle={t.dashboard.monthlyComparisonSubtitle}
               data={chartsData?.monthlyComparison ?? []}
               loading={chartsLoading}
               className="xl:col-span-2"
@@ -182,7 +180,6 @@ export function DashboardView() {
         </>
       )}
 
-      {/* 5. Tables Row: Vehicle Summary + Abnormal Fuel Consumption Alerts */}
       <section
         aria-label="Fleet summary and anomaly tables"
         className="grid grid-cols-1 gap-6 xl:grid-cols-2"

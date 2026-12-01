@@ -1,11 +1,6 @@
-import type { Metadata } from 'next';
-import { DashboardView } from '@/components/dashboard';
+import { redirect } from 'next/navigation';
+import { ROUTES } from '@/lib/constants';
 
-export const metadata: Metadata = {
-  title: 'Dashboard | AWA Fuel Analytics',
-  description: 'High-level fleet fuel analytics, trends, vehicle summaries, and anomaly alerts',
-};
-
-export default function DashboardPage() {
-  return <DashboardView />;
+export default function HomePage() {
+  redirect(ROUTES.LIVE_MONITORING);
 }

@@ -3,6 +3,8 @@
 import { create } from 'zustand';
 import type { FilterState } from '@/types';
 
+export type Language = 'en' | 'ar';
+
 const DEFAULT_FILTERS: FilterState = {
   dateRange: {
     start: '2025-05-01',
@@ -23,6 +25,11 @@ export interface AppState {
   setMobileSidebarOpen: (open: boolean) => void;
   toggleMobileSidebar: () => void;
 
+  // Language (EN default, AR RTL)
+  language: Language;
+  setLanguage: (lang: Language) => void;
+  toggleLanguage: () => void;
+
   // Global filters
   filters: FilterState;
   setDateRange: (start: string, end: string) => void;
@@ -41,6 +48,12 @@ export const useAppStore = create<AppState>((set) => ({
   mobileSidebarOpen: false,
   setMobileSidebarOpen: (open) => set({ mobileSidebarOpen: open }),
   toggleMobileSidebar: () => set((state) => ({ mobileSidebarOpen: !state.mobileSidebarOpen })),
+
+  // Language
+  language: 'en',
+  setLanguage: (language) => set({ language }),
+  toggleLanguage: () =>
+    set((state) => ({ language: state.language === 'en' ? 'ar' : 'en' })),
 
   // Filters
   filters: {

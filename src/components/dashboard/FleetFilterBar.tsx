@@ -1,24 +1,11 @@
 'use client';
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Check, Download, RotateCcw } from 'lucide-react';
+import { useTranslation } from '@/components/providers/LanguageProvider';
 import { Button, DateRangePicker, Select } from '@/components/ui';
+import { translateFleetGroup } from '@/lib/i18n';
 import { useAppStore } from '@/store/useAppStore';
-
-const VEHICLE_GROUP_OPTIONS = [
-  { value: 'all', label: 'All Vehicles' },
-  { value: 'Group A', label: 'Group A' },
-  { value: 'Group B', label: 'Group B' },
-  { value: 'Heavy Vehicles', label: 'Heavy Vehicles' },
-  { value: 'Light Vehicles', label: 'Light Vehicles' },
-];
-
-const CUSTOM_FILTER_OPTIONS = [
-  { value: 'none', label: 'Filter: None' },
-  { value: 'high_consumption', label: 'High Consumption' },
-  { value: 'low_mileage', label: 'Low Mileage' },
-  { value: 'idle_gt_2hrs', label: 'Idle > 2hrs' },
-];
 
 export interface FleetFilterBarProps {
   onExport: () => void;
@@ -38,6 +25,28 @@ export function FleetFilterBar({
   const setVehicleGroup = useAppStore((s) => s.setVehicleGroup);
   const setCustomFilter = useAppStore((s) => s.setCustomFilter);
   const resetFilters = useAppStore((s) => s.resetFilters);
+  const { lang, t } = useTranslation();
+
+  const vehicleGroupOptions = useMemo(
+    () => [
+      { value: 'all', label: t.common.allVehicles },
+      { value: 'Group A', label: translateFleetGroup('Group A', lang) },
+      { value: 'Group B', label: translateFleetGroup('Group B', lang) },
+      { value: 'Heavy Vehicles', label: translateFleetGroup('Heavy Vehicles', lang) },
+      { value: 'Light Vehicles', label: translateFleetGroup('Light Vehicles', lang) },
+    ],
+    [lang, t]
+  );
+
+  const customFilterOptions = useMemo(
+    () => [
+      { value: 'none', label: t.common.filterNone },
+      { value: 'high_consumption', label: t.common.highConsumption },
+      { value: 'low_mileage', label: t.common.lowMileage },
+      { value: 'idle_gt_2hrs', label: t.common.idleGt2Hrs },
+    ],
+    [t]
+  );
 
   const hasActiveFilters =
     filters.vehicleGroup !== 'all' ||
@@ -61,7 +70,7 @@ export function FleetFilterBar({
           aria-label="Vehicle Group"
           value={filters.vehicleGroup}
           onChange={(e) => setVehicleGroup(e.target.value)}
-          options={VEHICLE_GROUP_OPTIONS}
+          options={vehicleGroupOptions}
           wrapperClassName="w-full sm:w-44"
         />
 
@@ -69,7 +78,7 @@ export function FleetFilterBar({
           aria-label="Filter"
           value={filters.customFilter}
           onChange={(e) => setCustomFilter(e.target.value)}
-          options={CUSTOM_FILTER_OPTIONS}
+          options={customFilterOptions}
           wrapperClassName="w-full sm:w-44"
         />
 
@@ -80,7 +89,7 @@ export function FleetFilterBar({
             onClick={resetFilters}
             leftIcon={<RotateCcw className="h-3.5 w-3.5" />}
           >
-            Reset
+            {t.common.reset}
           </Button>
         ) : null}
       </div>
@@ -97,7 +106,7 @@ export function FleetFilterBar({
           )
         }
       >
-        {exportedRecently ? 'Report Exported' : 'Export Report'}
+        {exportedRecently ? t.common.reportExported : t.common.exportReport}
       </Button>
     </section>
   );
