@@ -16,7 +16,8 @@
     "volumeAddedLiters": 200.0,
     "unitPriceEgp": 15.5,
     "totalCostEgp": 3100,
-    "receiptRef": "RCP-531-001"
+    "receiptRef": "RCP-531-001",
+    "resolutionStatus": "unresolved"
   },
   {
     "id": "RFL-2025-0531-02",
@@ -35,7 +36,8 @@
     "volumeAddedLiters": 220.0,
     "unitPriceEgp": 15.5,
     "totalCostEgp": 3410,
-    "receiptRef": "RCP-531-002"
+    "receiptRef": "RCP-531-002",
+    "resolutionStatus": "resolved"
   },
   {
     "id": "RFL-2025-0531-03",
@@ -54,7 +56,8 @@
     "volumeAddedLiters": 105.0,
     "unitPriceEgp": 15.5,
     "totalCostEgp": 1628,
-    "receiptRef": "RCP-531-003"
+    "receiptRef": "RCP-531-003",
+    "resolutionStatus": "investigating"
   },
   {
     "id": "RFL-2025-0530-01",
@@ -73,7 +76,8 @@
     "volumeAddedLiters": 190.0,
     "unitPriceEgp": 15.5,
     "totalCostEgp": 2945,
-    "receiptRef": "RCP-530-001"
+    "receiptRef": "RCP-530-001",
+    "resolutionStatus": "resolved"
   },
   {
     "id": "RFL-2025-0530-02",
@@ -92,7 +96,8 @@
     "volumeAddedLiters": 84.0,
     "unitPriceEgp": 15.25,
     "totalCostEgp": 1281,
-    "receiptRef": "RCP-530-002"
+    "receiptRef": "RCP-530-002",
+    "resolutionStatus": "resolved"
   },
   {
     "id": "RFL-2025-0530-03",
@@ -111,7 +116,8 @@
     "volumeAddedLiters": 110.0,
     "unitPriceEgp": 15.5,
     "totalCostEgp": 1705,
-    "receiptRef": "RCP-530-003"
+    "receiptRef": "RCP-530-003",
+    "resolutionStatus": "unresolved"
   },
   {
     "id": "RFL-2025-0529-01",
@@ -130,7 +136,8 @@
     "volumeAddedLiters": 220.0,
     "unitPriceEgp": 15.5,
     "totalCostEgp": 3410,
-    "receiptRef": "RCP-529-001"
+    "receiptRef": "RCP-529-001",
+    "resolutionStatus": "resolved"
   },
   {
     "id": "RFL-2025-0529-02",
@@ -149,7 +156,8 @@
     "volumeAddedLiters": 150.0,
     "unitPriceEgp": 15.5,
     "totalCostEgp": 2325,
-    "receiptRef": "RCP-529-002"
+    "receiptRef": "RCP-529-002",
+    "resolutionStatus": "resolved"
   },
   {
     "id": "RFL-2025-0528-01",
@@ -168,7 +176,8 @@
     "volumeAddedLiters": 230.0,
     "unitPriceEgp": 15.5,
     "totalCostEgp": 3565,
-    "receiptRef": "RCP-528-001"
+    "receiptRef": "RCP-528-001",
+    "resolutionStatus": "resolved"
   },
   {
     "id": "RFL-2025-0528-02",
@@ -187,7 +196,8 @@
     "volumeAddedLiters": 72.0,
     "unitPriceEgp": 15.25,
     "totalCostEgp": 1098,
-    "receiptRef": "RCP-528-002"
+    "receiptRef": "RCP-528-002",
+    "resolutionStatus": "resolved"
   },
   {
     "id": "RFL-2025-0527-01",
@@ -206,7 +216,8 @@
     "volumeAddedLiters": 220.0,
     "unitPriceEgp": 15.5,
     "totalCostEgp": 3410,
-    "receiptRef": "RCP-527-001"
+    "receiptRef": "RCP-527-001",
+    "resolutionStatus": "resolved"
   },
   {
     "id": "RFL-2025-0526-01",
@@ -225,7 +236,8 @@
     "volumeAddedLiters": 160.0,
     "unitPriceEgp": 15.5,
     "totalCostEgp": 2480,
-    "receiptRef": "RCP-526-001"
+    "receiptRef": "RCP-526-001",
+    "resolutionStatus": "resolved"
   },
   {
     "id": "RFL-2025-0525-01",
@@ -244,7 +256,8 @@
     "volumeAddedLiters": 156.0,
     "unitPriceEgp": 15.5,
     "totalCostEgp": 2418,
-    "receiptRef": "RCP-525-001"
+    "receiptRef": "RCP-525-001",
+    "resolutionStatus": "resolved"
   },
   {
     "id": "RFL-2025-0524-01",
@@ -263,7 +276,8 @@
     "volumeAddedLiters": 65.0,
     "unitPriceEgp": 15.25,
     "totalCostEgp": 991,
-    "receiptRef": "RCP-524-001"
+    "receiptRef": "RCP-524-001",
+    "resolutionStatus": "resolved"
   },
   {
     "id": "RFL-2025-0522-01",
@@ -282,7 +296,8 @@
     "volumeAddedLiters": 140.0,
     "unitPriceEgp": 15.5,
     "totalCostEgp": 2170,
-    "receiptRef": "RCP-522-001"
+    "receiptRef": "RCP-522-001",
+    "resolutionStatus": "resolved"
   },
   {
     "id": "RFL-2025-0519-01",
@@ -301,7 +316,8 @@
     "volumeAddedLiters": 215.0,
     "unitPriceEgp": 15.5,
     "totalCostEgp": 3333,
-    "receiptRef": "RCP-519-001"
+    "receiptRef": "RCP-519-001",
+    "resolutionStatus": "resolved"
   },
   {
     "id": "RFL-2025-0515-01",
@@ -320,7 +336,8 @@
     "volumeAddedLiters": 58.0,
     "unitPriceEgp": 15.25,
     "totalCostEgp": 885,
-    "receiptRef": "RCP-515-001"
+    "receiptRef": "RCP-515-001",
+    "resolutionStatus": "resolved"
   },
   {
     "id": "RFL-2025-0510-01",
@@ -339,6 +356,7 @@
     "volumeAddedLiters": 124.0,
     "unitPriceEgp": 15.5,
     "totalCostEgp": 1922,
-    "receiptRef": "RCP-510-001"
+    "receiptRef": "RCP-510-001",
+    "resolutionStatus": "resolved"
   }
 ]

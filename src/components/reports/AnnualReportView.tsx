@@ -20,7 +20,23 @@ import { api } from '@/services/api';
 import type { AnnualReportRow } from '@/types';
 import { ReportPageLayout } from './ReportPageLayout';
 import { ReportSummaryStrip } from './ReportSummaryStrip';
+import { ReportFiguresGrid, type ReportFiguresSeries } from './ReportFiguresGrid';
 import { TrendSparkline } from './TrendSparkline';
+
+const MONTH_LABELS = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
 
 const PAGE_SIZE = 10;
 
@@ -44,6 +60,7 @@ const EXPORT_COLUMNS: ExportColumn<AnnualReportRow>[] = [
   { key: 'fleetGroup', header: 'Vehicle Group' },
   { key: 'year', header: 'Year' },
   { key: 'completedTrips', header: 'Completed Trips' },
+  { key: 'operatingHours', header: 'Operating Hours (hrs)' },
   { key: 'totalDistance', header: 'Total Distance (km)' },
   {
     key: 'fuelRateKmPerL',
@@ -62,7 +79,8 @@ const EXPORT_COLUMNS: ExportColumn<AnnualReportRow>[] = [
     format: (val) => Number(val).toFixed(1),
   },
   { key: 'leakEvents', header: 'Fuel Leak Events' },
-  { key: 'totalSpendEgp', header: 'Total Spend (EGP)' },
+  { key: 'totalRefuelCostEgp', header: 'Total Refuel Cost (EGP)' },
+  { key: 'totalLeakCostEgp', header: 'Total Leak Cost (EGP)' },
   {
     key: 'monthlyTrend',
     header: '12-Month Trend (Ltr)',
@@ -125,22 +143,26 @@ export function AnnualReportView() {
   const summaryMetrics = useMemo(() => {
     const totals = filteredRows.reduce(
       (acc, row) => ({
+        operatingHours: acc.operatingHours + row.operatingHours,
         totalDistance: acc.totalDistance + row.totalDistance,
         fuelConsumedLiters: acc.fuelConsumedLiters + row.fuelConsumedLiters,
         refuelCount: acc.refuelCount + row.refuelCount,
         totalRefueledLiters: acc.totalRefueledLiters + row.totalRefueledLiters,
         leakEvents: acc.leakEvents + row.leakEvents,
         leakedLiters: acc.leakedLiters + row.leakedLiters,
-        totalSpendEgp: acc.totalSpendEgp + row.totalSpendEgp,
+        totalRefuelCostEgp: acc.totalRefuelCostEgp + row.totalRefuelCostEgp,
+        totalLeakCostEgp: acc.totalLeakCostEgp + row.totalLeakCostEgp,
       }),
       {
+        operatingHours: 0,
         totalDistance: 0,
         fuelConsumedLiters: 0,
         refuelCount: 0,
         totalRefueledLiters: 0,
         leakEvents: 0,
         leakedLiters: 0,
-        totalSpendEgp: 0,
+        totalRefuelCostEgp: 0,
+        totalLeakCostEgp: 0,
       }
     );
 
@@ -150,15 +172,104 @@ export function AnnualReportView() {
         : 0;
 
     return {
+      operatingHours: totals.operatingHours,
       totalDistance: totals.totalDistance,
       fuelRateKmPerL,
       refuelCount: totals.refuelCount,
       totalRefueledLiters: totals.totalRefueledLiters,
       leakEvents: totals.leakEvents,
       leakedLiters: totals.leakedLiters,
-      totalSpendEgp: totals.totalSpendEgp,
+      totalRefuelCostEgp: totals.totalRefuelCostEgp,
+      totalLeakCostEgp: totals.totalLeakCostEgp,
     };
   }, [filteredRows]);
+
+  const figuresSeries = useMemo<ReportFiguresSeries>(() => {
+    const monthlyBuckets = MONTH_LABELS.map((month) => ({
+      month,
+      operatingHours: 0,
+      totalDistance: 0,
+      fuelConsumedLiters: 0,
+      refuelCount: 0,
+      totalRefueledLiters: 0,
+      leakedLiters: 0,
+      totalRefuelCostEgp: 0,
+      totalLeakCostEgp: 0,
+    }));
+
+    for (const row of filteredRows) {
+      const trend: number[] =
+        Array.isArray(row.monthlyTrend) && row.monthlyTrend.length === 12
+          ? row.monthlyTrend
+          : Array<number>(12).fill(1);
+      const trendSum = trend.reduce((sum, val) => sum + val, 0) || 12;
+
+      for (let m = 0; m < 12; m += 1) {
+        const weight = trend[m] / trendSum;
+        const rateVariation = 1 + 0.03 * Math.sin(m * 0.7 + row.year);
+        const monthFuel = row.fuelConsumedLiters * weight;
+        const monthDist = row.totalDistance * weight * rateVariation;
+
+        monthlyBuckets[m].operatingHours += row.operatingHours * weight;
+        monthlyBuckets[m].totalDistance += monthDist;
+        monthlyBuckets[m].fuelConsumedLiters += monthFuel;
+        monthlyBuckets[m].refuelCount += row.refuelCount * weight;
+        monthlyBuckets[m].totalRefueledLiters += row.totalRefueledLiters * weight;
+        monthlyBuckets[m].leakedLiters += row.leakedLiters * weight;
+        monthlyBuckets[m].totalRefuelCostEgp += row.totalRefuelCostEgp * weight;
+        monthlyBuckets[m].totalLeakCostEgp += row.totalLeakCostEgp * weight;
+      }
+    }
+
+    return {
+      operatingHours: monthlyBuckets.map((b) => ({
+        date: b.month,
+        value: Math.round(b.operatingHours),
+      })),
+      totalDistance: monthlyBuckets.map((b) => ({
+        date: b.month,
+        value: Math.round(b.totalDistance),
+      })),
+      fuelRateKmPerL: monthlyBuckets.map((b) => ({
+        date: b.month,
+        value:
+          b.fuelConsumedLiters > 0
+            ? Number((b.totalDistance / b.fuelConsumedLiters).toFixed(2))
+            : 0,
+      })),
+      refuelCount: monthlyBuckets.map((b) => ({
+        date: b.month,
+        value: Math.round(b.refuelCount),
+      })),
+      totalRefueledLiters: monthlyBuckets.map((b) => ({
+        date: b.month,
+        value: Number(b.totalRefueledLiters.toFixed(1)),
+      })),
+      leakedLiters: monthlyBuckets.map((b) => ({
+        date: b.month,
+        value: Number(b.leakedLiters.toFixed(1)),
+      })),
+      totalRefuelCostEgp: monthlyBuckets.map((b) => ({
+        date: b.month,
+        value: Math.round(b.totalRefuelCostEgp),
+      })),
+      totalLeakCostEgp: monthlyBuckets.map((b) => ({
+        date: b.month,
+        value: Math.round(b.totalLeakCostEgp),
+      })),
+    };
+  }, [filteredRows]);
+
+  const figuresSubtitle = useMemo(() => {
+    const scope =
+      selectedVehicle !== 'all'
+        ? selectedVehicle
+        : selectedGroup !== 'all'
+          ? selectedGroup
+          : 'All Vehicles';
+    const periodLabel = selectedYear === 'all' ? 'All Years' : selectedYear;
+    return `${scope} · ${periodLabel}`;
+  }, [selectedVehicle, selectedGroup, selectedYear]);
 
   const exportSuffix = selectedYear === 'all' ? 'all-years' : selectedYear;
   const { exportCSV, exportJSON, exporting, exportedFormat } = useExport(
@@ -216,6 +327,13 @@ export function AnnualReportView() {
             {String(val)}
           </Badge>
         ),
+      },
+      {
+        key: 'operatingHours',
+        header: 'Operating Hours',
+        align: 'right',
+        sortable: true,
+        render: (val) => `${formatNumber(Number(val), 0)} hrs`,
       },
       {
         key: 'totalDistance',
@@ -278,13 +396,27 @@ export function AnnualReportView() {
         ),
       },
       {
-        key: 'totalSpendEgp',
-        header: 'Total Spend (EGP)',
+        key: 'totalRefuelCostEgp',
+        header: 'Total Refuel Cost (EGP)',
         align: 'right',
         sortable: true,
         render: (val) => (
           <span className="font-semibold text-ink">{formatEgp(Number(val))}</span>
         ),
+      },
+      {
+        key: 'totalLeakCostEgp',
+        header: 'Total Leak Cost (EGP)',
+        align: 'right',
+        sortable: true,
+        render: (val) => {
+          const cost = Number(val);
+          return cost > 0 ? (
+            <span className="font-semibold text-danger-dark">{formatEgp(cost)}</span>
+          ) : (
+            <span className="text-ink-muted">EGP 0</span>
+          );
+        },
       },
       {
         key: 'invoiceRef',
@@ -312,6 +444,11 @@ export function AnnualReportView() {
       mlBadgeTooltip="Long-term AI forecasting for annual completed-trip consumption & budgets"
       summaryStats={
         !loading && !error ? <ReportSummaryStrip metrics={summaryMetrics} /> : undefined
+      }
+      figures={
+        !loading && !error ? (
+          <ReportFiguresGrid series={figuresSeries} subtitle={figuresSubtitle} />
+        ) : undefined
       }
       filterControls={
         <>

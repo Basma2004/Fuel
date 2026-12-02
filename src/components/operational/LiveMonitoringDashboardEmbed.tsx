@@ -3,38 +3,73 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ExternalLink,
-  Globe,
-  Map as MapIcon,
   Maximize2,
   Minimize2,
   RefreshCw,
   Terminal,
 } from 'lucide-react';
-import { useTranslation } from '@/components/providers/LanguageProvider';
 import { Badge, Button } from '@/components/ui';
+import { useTranslation } from '@/components/providers/LanguageProvider';
 import { cn } from '@/lib/utils';
 
 type DashboardLang = 'en' | 'ar';
-type EmbedSourceMode = 'checking' | 'bundle' | 'dev' | 'custom' | 'unavailable';
+export type EmbedSourceMode = 'checking' | 'bundle' | 'dev' | 'custom' | 'unavailable';
+
+export interface LiveDashboardStatusInfo {
+  sourceMode: EmbedSourceMode;
+  iframeLoaded: boolean;
+  dashboardReady: boolean;
+  externalOpenUrl: string;
+}
+
+export interface LiveMonitoringDashboardEmbedProps {
+  /** When true, omits the outer card chrome and header bar so it blends directly into a parent container. */
+  seamless?: boolean;
+  /** Increment to trigger an iframe reload from a parent toolbar. */
+  reloadSignal?: number;
+  /** Controlled fullscreen expansion state (optional). */
+  expanded?: boolean;
+  onExpandedChange?: (expanded: boolean) => void;
+  /** Reports connection/load status and external URL up to a unified parent toolbar. */
+  onStatusChange?: (status: LiveDashboardStatusInfo) => void;
+  className?: string;
+}
 
 const BUILT_BUNDLE_PATH = '/live-monitoring-dashboard/index.html';
 const DEFAULT_DEV_SERVER_URL = 'http://localhost:5173';
 const CONFIGURED_URL = process.env.NEXT_PUBLIC_GPS_DASHBOARD_URL?.trim() || '';
 
-function buildIframeUrl(baseUrl: string, lang: DashboardLang): string {
+function buildIframeUrl(
+  baseUrl: string,
+  lang: DashboardLang,
+  options?: { hideHeader?: boolean }
+): string {
   try {
     const resolved = new URL(baseUrl, window.location.origin);
     resolved.searchParams.set('lang', lang);
+    if (options?.hideHeader) {
+      resolved.searchParams.set('hideHeader', '1');
+    } else {
+      resolved.searchParams.delete('hideHeader');
+    }
     return resolved.toString();
   } catch {
     const sep = baseUrl.includes('?') ? '&' : '?';
-    return `${baseUrl}${sep}lang=${lang}`;
+    const extra = options?.hideHeader ? '&hideHeader=1' : '';
+    return `${baseUrl}${sep}lang=${lang}${extra}`;
   }
 }
 
-export function LiveMonitoringDashboardEmbed() {
+export function LiveMonitoringDashboardEmbed({
+  seamless = false,
+  reloadSignal = 0,
+  expanded,
+  onExpandedChange,
+  onStatusChange,
+  className,
+}: LiveMonitoringDashboardEmbedProps) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
-  const { lang: appLang, setLanguage } = useTranslation();
+  const { lang: appLang } = useTranslation();
 
   const lang: DashboardLang = appLang === 'ar' ? 'ar' : 'en';
   const [sourceMode, setSourceMode] = useState<EmbedSourceMode>(
@@ -43,8 +78,23 @@ export function LiveMonitoringDashboardEmbed() {
   const [resolvedBaseUrl, setResolvedBaseUrl] = useState<string>(CONFIGURED_URL);
   const [iframeLoaded, setIframeLoaded] = useState(false);
   const [dashboardReady, setDashboardReady] = useState(false);
-  const [reloadCounter, setReloadCounter] = useState(0);
-  const [isExpanded, setIsExpanded] = useState(false);
+  const [internalReloadCounter, setInternalReloadCounter] = useState(0);
+  const [internalExpanded, setInternalExpanded] = useState(false);
+
+  const isExpanded = expanded ?? internalExpanded;
+  const setIsExpanded = useCallback(
+    (next: boolean | ((prev: boolean) => boolean)) => {
+      const value = typeof next === 'function' ? next(isExpanded) : next;
+      if (onExpandedChange) {
+        onExpandedChange(value);
+      } else {
+        setInternalExpanded(value);
+      }
+    },
+    [isExpanded, onExpandedChange]
+  );
+
+  const initialLangRef = useRef<DashboardLang>(lang);
 
   const detectAvailableSource = useCallback(async () => {
     if (CONFIGURED_URL) {
@@ -57,7 +107,6 @@ export function LiveMonitoringDashboardEmbed() {
     setIframeLoaded(false);
     setDashboardReady(false);
 
-    // 1. Prefer the same-origin static production bundle built into public/live-monitoring-dashboard/
     try {
       const bundleRes = await fetch(BUILT_BUNDLE_PATH, {
         method: 'HEAD',
@@ -69,10 +118,9 @@ export function LiveMonitoringDashboardEmbed() {
         return;
       }
     } catch {
-      // Bundle not built yet; fall through to local Vite dev server probe
+      // Bundle not built yet; fall through to Vite dev server probe
     }
 
-    // 2. Fallback: probe local Vite dev server (port 5173)
     try {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 1500);
@@ -87,7 +135,7 @@ export function LiveMonitoringDashboardEmbed() {
       setSourceMode('dev');
       return;
     } catch {
-      // Neither built bundle nor local Vite server is reachable
+      // Neither built bundle nor local Vite dev server is reachable
     }
 
     setResolvedBaseUrl('');
@@ -98,17 +146,24 @@ export function LiveMonitoringDashboardEmbed() {
     detectAvailableSource();
   }, [detectAvailableSource]);
 
-  const initialLangRef = useRef<DashboardLang>(lang);
+  // Respond to parent reload trigger
+  useEffect(() => {
+    if (reloadSignal === 0) return;
+    initialLangRef.current = lang;
+    setIframeLoaded(false);
+    setDashboardReady(false);
+    setInternalReloadCounter((prev) => prev + 1);
+  }, [reloadSignal, lang]);
 
-  // Keep iframe src stable on language switches so EN/AR toggles sync via postMessage without reloading
+  // Keep iframe src stable on language switches so EN/AR syncs via postMessage with zero reload
   const iframeSrc = useMemo(() => {
     if (!resolvedBaseUrl || typeof window === 'undefined') return '';
-    return buildIframeUrl(resolvedBaseUrl, initialLangRef.current);
+    return buildIframeUrl(resolvedBaseUrl, initialLangRef.current, { hideHeader: true });
   }, [resolvedBaseUrl]);
 
   const externalOpenUrl = useMemo(() => {
     if (!resolvedBaseUrl || typeof window === 'undefined') return '';
-    return buildIframeUrl(resolvedBaseUrl, lang);
+    return buildIframeUrl(resolvedBaseUrl, lang, { hideHeader: false });
   }, [resolvedBaseUrl, lang]);
 
   const expectedOrigin = useMemo(() => {
@@ -132,6 +187,28 @@ export function LiveMonitoringDashboardEmbed() {
     [expectedOrigin]
   );
 
+  const hideEmbeddedNavbar = useCallback(() => {
+    try {
+      const iframeWindow = iframeRef.current?.contentWindow;
+      const iframeDoc = iframeRef.current?.contentDocument;
+      if (!iframeDoc || !iframeWindow) return;
+
+      iframeDoc.documentElement.classList.add('ts-hide-top-bar');
+      if (!iframeDoc.getElementById('awa-hide-embedded-navbar')) {
+        const styleEl = iframeDoc.createElement('style');
+        styleEl.id = 'awa-hide-embedded-navbar';
+        styleEl.textContent = `
+          .ts-navbar-header { display: none !important; }
+          .ts-monitor-body.fleet-layout { height: 100vh !important; }
+        `;
+        iframeDoc.head.appendChild(styleEl);
+      }
+      iframeWindow.dispatchEvent(new Event('resize'));
+    } catch {
+      // Cross-origin iframe (e.g. :5173) handles ?hideHeader=1 via index.html style
+    }
+  }, []);
+
   // Strict-origin postMessage handshake with the embedded Vue GPS Dashboard
   useEffect(() => {
     if (!expectedOrigin) return;
@@ -146,13 +223,14 @@ export function LiveMonitoringDashboardEmbed() {
         (event.data as { type?: string }).type === 'awa-gps-ready'
       ) {
         setDashboardReady(true);
+        hideEmbeddedNavbar();
         syncLanguageToIframe(lang);
       }
     };
 
     window.addEventListener('message', handleMessage);
     return () => window.removeEventListener('message', handleMessage);
-  }, [expectedOrigin, lang, syncLanguageToIframe]);
+  }, [expectedOrigin, lang, syncLanguageToIframe, hideEmbeddedNavbar]);
 
   // Automatically sync global parent language changes to the embedded GPS dashboard without reload
   useEffect(() => {
@@ -161,11 +239,15 @@ export function LiveMonitoringDashboardEmbed() {
     }
   }, [lang, iframeLoaded, dashboardReady, syncLanguageToIframe]);
 
-  // Sync language whenever toggled without reloading the iframe
-  const handleLanguageChange = (nextLang: DashboardLang) => {
-    setLanguage(nextLang);
-    syncLanguageToIframe(nextLang);
-  };
+  // Report live status up to the unified parent toolbar
+  useEffect(() => {
+    onStatusChange?.({
+      sourceMode,
+      iframeLoaded,
+      dashboardReady,
+      externalOpenUrl,
+    });
+  }, [onStatusChange, sourceMode, iframeLoaded, dashboardReady, externalOpenUrl]);
 
   // Close fullscreen expanded view on Escape
   useEffect(() => {
@@ -177,21 +259,22 @@ export function LiveMonitoringDashboardEmbed() {
     };
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [isExpanded]);
+  }, [isExpanded, setIsExpanded]);
 
   const handleReload = () => {
     initialLangRef.current = lang;
     setIframeLoaded(false);
     setDashboardReady(false);
-    setReloadCounter((prev) => prev + 1);
+    setInternalReloadCounter((prev) => prev + 1);
   };
 
   const handleUseDevServer = () => {
+    initialLangRef.current = lang;
     setIframeLoaded(false);
     setDashboardReady(false);
     setResolvedBaseUrl(DEFAULT_DEV_SERVER_URL);
     setSourceMode('dev');
-    setReloadCounter((prev) => prev + 1);
+    setInternalReloadCounter((prev) => prev + 1);
   };
 
   const isActiveEmbed =
@@ -207,146 +290,95 @@ export function LiveMonitoringDashboardEmbed() {
         />
       ) : null}
 
-      <section
+      <div
         aria-label="Live Monitoring GPS Dashboard"
         className={cn(
-          'flex flex-col overflow-hidden rounded-card border border-line/80 bg-white shadow-card',
-          isExpanded ? 'fixed inset-4 z-50 shadow-lift' : 'w-full'
+          'flex flex-col overflow-hidden bg-white',
+          isExpanded
+            ? 'fixed inset-4 z-50 rounded-card border border-line shadow-lift'
+            : seamless
+              ? 'w-full'
+              : 'w-full rounded-card border border-line/80 shadow-card',
+          className
         )}
       >
-        {/* Integrated Workspace Toolbar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line/80 bg-white px-4 py-3 sm:px-5">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary-50 text-ocean-strong">
-              <MapIcon className="h-5 w-5" aria-hidden="true" />
-            </span>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="truncate text-sm font-semibold text-ink sm:text-base">
-                  Live GPS Fleet Tracking Dashboard
-                </h2>
-                {sourceMode === 'checking' ? (
-                  <Badge variant="neutral" size="sm">
-                    Detecting...
-                  </Badge>
-                ) : isActiveEmbed ? (
-                  <Badge
-                    variant={dashboardReady || iframeLoaded ? 'success' : 'info'}
-                    size="sm"
-                    dot
-                    pulse={dashboardReady || iframeLoaded}
+        {/* Minimal floating header only when expanded fullscreen or in non-seamless standalone mode */}
+        {isExpanded || !seamless ? (
+          <div className="flex items-center justify-between gap-3 border-b border-line/80 bg-offwhite/70 px-4 py-2.5">
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
+                Live GPS Map Workspace
+              </span>
+              {isActiveEmbed ? (
+                <Badge
+                  variant={dashboardReady || iframeLoaded ? 'success' : 'info'}
+                  size="sm"
+                  dot
+                  pulse={dashboardReady || iframeLoaded}
+                >
+                  {dashboardReady ? 'Synced' : iframeLoaded ? 'Loaded' : 'Loading...'}
+                </Badge>
+              ) : null}
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              {isActiveEmbed ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={handleReload}
+                    title="Reload map"
+                    aria-label="Reload map"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-white text-ink-muted transition-colors hover:bg-mist hover:text-ink"
                   >
-                    {dashboardReady
-                      ? 'Live Synced'
-                      : iframeLoaded
-                        ? 'Loaded'
-                        : 'Loading...'}
-                  </Badge>
+                    <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                  {externalOpenUrl ? (
+                    <a
+                      href={externalOpenUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title="Open in new tab"
+                      aria-label="Open in new tab"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-white text-ink-muted transition-colors hover:bg-mist hover:text-ink"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                    </a>
+                  ) : null}
+                </>
+              ) : null}
+
+              <button
+                type="button"
+                onClick={() => setIsExpanded((prev) => !prev)}
+                title={isExpanded ? 'Exit fullscreen (Esc)' : 'Expand workspace'}
+                aria-label={isExpanded ? 'Exit fullscreen' : 'Expand workspace'}
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-white px-2.5 text-xs font-semibold text-ink transition-colors hover:bg-mist"
+              >
+                {isExpanded ? (
+                  <>
+                    <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Exit Fullscreen</span>
+                  </>
                 ) : (
-                  <Badge variant="warning" size="sm">
-                    Setup Required
-                  </Badge>
+                  <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
                 )}
-              </div>
-              <p className="truncate text-xs text-ink-muted">
-                Real-time Leaflet map, Egypt overlays, vehicle hierarchy, fuel indicators, and
-                historical tracks
-              </p>
+              </button>
             </div>
           </div>
+        ) : null}
 
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Bilingual Language Switcher (syncs via strict-origin postMessage without reload) */}
-            {isActiveEmbed ? (
-              <div
-                role="group"
-                aria-label="GPS Dashboard Language"
-                className="inline-flex h-8 items-center rounded-lg border border-line bg-mist p-0.5"
-              >
-                <span className="px-1.5 text-ink-muted" aria-hidden="true">
-                  <Globe className="h-3.5 w-3.5" />
-                </span>
-                <button
-                  type="button"
-                  onClick={() => handleLanguageChange('en')}
-                  className={cn(
-                    'rounded-md px-2 py-1 text-xs font-semibold transition-colors',
-                    lang === 'en'
-                      ? 'bg-white text-ocean-strong shadow-sm'
-                      : 'text-ink-muted hover:text-ink'
-                  )}
-                >
-                  EN
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleLanguageChange('ar')}
-                  className={cn(
-                    'rounded-md px-2 py-1 text-xs font-semibold transition-colors',
-                    lang === 'ar'
-                      ? 'bg-white text-ocean-strong shadow-sm'
-                      : 'text-ink-muted hover:text-ink'
-                  )}
-                >
-                  العربية
-                </button>
-              </div>
-            ) : null}
-
-            {isActiveEmbed ? (
-              <>
-                <button
-                  type="button"
-                  onClick={handleReload}
-                  title="Reload GPS Dashboard"
-                  aria-label="Reload GPS Dashboard"
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-white text-ink-muted transition-colors hover:bg-offwhite hover:text-ink"
-                >
-                  <RefreshCw className="h-4 w-4" aria-hidden="true" />
-                </button>
-
-                {externalOpenUrl ? (
-                  <a
-                    href={externalOpenUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    title="Open GPS Dashboard in new tab"
-                    aria-label="Open GPS Dashboard in new tab"
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-white text-ink-muted transition-colors hover:bg-offwhite hover:text-ink"
-                  >
-                    <ExternalLink className="h-4 w-4" aria-hidden="true" />
-                  </a>
-                ) : null}
-
-                <button
-                  type="button"
-                  onClick={() => setIsExpanded((prev) => !prev)}
-                  title={isExpanded ? 'Exit fullscreen' : 'Expand dashboard'}
-                  aria-label={isExpanded ? 'Exit fullscreen' : 'Expand dashboard'}
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-white text-ink-muted transition-colors hover:bg-offwhite hover:text-ink"
-                >
-                  {isExpanded ? (
-                    <Minimize2 className="h-4 w-4" aria-hidden="true" />
-                  ) : (
-                    <Maximize2 className="h-4 w-4" aria-hidden="true" />
-                  )}
-                </button>
-              </>
-            ) : null}
-          </div>
-        </div>
-
-        {/* Embedded Dashboard Body */}
+        {/* Embedded Dashboard Canvas */}
         <div
           className={cn(
             'relative w-full bg-offwhite',
-            isExpanded ? 'flex-1' : 'h-[760px] min-h-[620px]'
+            isExpanded ? 'flex-1' : 'h-[calc(100vh-19rem)] min-h-[600px]'
           )}
         >
           {sourceMode === 'checking' ? (
             <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
-              <div className="h-9 w-9 animate-spin rounded-full border-2 border-line border-t-ocean-strong" />
-              <p className="text-sm font-medium text-ink">
+              <div className="h-8 w-8 animate-spin rounded-full border-2 border-line border-t-ocean-strong" />
+              <p className="text-sm font-medium text-ink-muted">
                 Connecting to Live Monitoring Dashboard...
               </p>
             </div>
@@ -354,26 +386,27 @@ export function LiveMonitoringDashboardEmbed() {
             <>
               {!iframeLoaded ? (
                 <div className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-offwhite/90">
-                  <div className="h-9 w-9 animate-spin rounded-full border-2 border-line border-t-ocean-strong" />
-                  <p className="text-sm font-medium text-ink">
+                  <div className="h-8 w-8 animate-spin rounded-full border-2 border-line border-t-ocean-strong" />
+                  <p className="text-sm font-medium text-ink-muted">
                     Loading GPS Map &amp; Fleet Controls...
                   </p>
                 </div>
               ) : null}
 
               <iframe
-                key={`${resolvedBaseUrl}-${reloadCounter}`}
+                key={`${resolvedBaseUrl}-${internalReloadCounter}`}
                 ref={iframeRef}
                 id="awa-gps-frame"
                 src={iframeSrc}
                 title="Fox Company Live Monitoring GPS Dashboard"
                 onLoad={() => {
                   setIframeLoaded(true);
+                  hideEmbeddedNavbar();
                   syncLanguageToIframe(lang);
                 }}
                 sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
                 referrerPolicy="strict-origin-when-cross-origin"
-                className="h-full w-full border-0 bg-white"
+                className="block h-full w-full border-0 bg-white"
               />
             </>
           ) : (
@@ -386,7 +419,10 @@ export function LiveMonitoringDashboardEmbed() {
                   Build or Start the Live Monitoring Dashboard
                 </h3>
                 <p className="mt-1.5 text-xs leading-relaxed text-ink-muted">
-                  The <code className="rounded bg-mist px-1.5 py-0.5 font-mono text-ink">Live Monitoring Dashboard</code>{' '}
+                  The{' '}
+                  <code className="rounded bg-mist px-1.5 py-0.5 font-mono text-ink">
+                    Live Monitoring Dashboard
+                  </code>{' '}
                   module is wired into this page, but its static bundle has not been built yet and
                   its Vite dev server is not running on port 5173.
                 </p>
@@ -416,7 +452,7 @@ export function LiveMonitoringDashboardEmbed() {
             </div>
           )}
         </div>
-      </section>
+      </div>
     </>
   );
 }

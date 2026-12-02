@@ -4,14 +4,17 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { format, formatDistance, formatDistanceToNow, isValid, parseISO } from 'date-fns';
 import {
   AlertTriangle,
+  CalendarClock,
   Check,
   CheckCheck,
   Download,
   Droplets,
   Fuel,
   Search,
+  SignalHigh,
   TrendingDown,
 } from 'lucide-react';
+import { AreaChart } from '@/components/charts';
 import { useTranslation } from '@/components/providers/LanguageProvider';
 import {
   Badge,
@@ -34,15 +37,25 @@ import { useExport, type ExportColumn } from '@/hooks/useExport';
 import { useSimulatedFetch } from '@/hooks/useSimulatedFetch';
 import { API_CONFIG, api } from '@/services/api';
 import { cn } from '@/lib/utils';
-import type { AlertItem, AlertStatus, AlertType } from '@/types';
+import type { AlertItem, AlertStatus, AlertType, TimeSeriesDataPoint } from '@/types';
 
 const PAGE_SIZE = 20;
 const MOCK_SNAPSHOT_TIME = parseISO('2025-05-31T09:00:00Z');
+
+const ALL_ALERT_TYPES: AlertType[] = [
+  'full_tank',
+  'sudden_decrease',
+  'low_level',
+  'refuel',
+  'mobile_plan_expiration',
+  'mobile_data_limit',
+];
 
 interface AlertVisualMeta {
   variant: BadgeVariant;
   icon: React.ReactNode;
   cardAccent: string;
+  chartColor: string;
 }
 
 const ALERT_VISUALS: Record<AlertType, AlertVisualMeta> = {
@@ -50,21 +63,37 @@ const ALERT_VISUALS: Record<AlertType, AlertVisualMeta> = {
     variant: 'info',
     icon: <Droplets className="h-3.5 w-3.5" />,
     cardAccent: 'bg-primary-50 text-ocean-strong',
+    chartColor: '#2A7EBD',
   },
   sudden_decrease: {
     variant: 'danger',
     icon: <TrendingDown className="h-3.5 w-3.5" />,
     cardAccent: 'bg-danger-light text-danger-dark',
+    chartColor: '#C2413A',
   },
   low_level: {
     variant: 'warning',
     icon: <AlertTriangle className="h-3.5 w-3.5" />,
     cardAccent: 'bg-warning-light text-warning-dark',
+    chartColor: '#C98A1B',
   },
   refuel: {
     variant: 'success',
     icon: <Fuel className="h-3.5 w-3.5" />,
     cardAccent: 'bg-success-light text-success-dark',
+    chartColor: '#1E6A4C',
+  },
+  mobile_plan_expiration: {
+    variant: 'warning',
+    icon: <CalendarClock className="h-3.5 w-3.5" />,
+    cardAccent: 'bg-[#F3EEFA] text-[#6B3FA0]',
+    chartColor: '#7C3AED',
+  },
+  mobile_data_limit: {
+    variant: 'danger',
+    icon: <SignalHigh className="h-3.5 w-3.5" />,
+    cardAccent: 'bg-[#ECEFFA] text-royal',
+    chartColor: '#283A88',
   },
 };
 
@@ -119,6 +148,8 @@ export function AlertsView() {
       { value: 'sudden_decrease', label: t.alerts.types.sudden_decrease },
       { value: 'low_level', label: t.alerts.types.low_level },
       { value: 'refuel', label: t.alerts.types.refuel },
+      { value: 'mobile_plan_expiration', label: t.alerts.types.mobile_plan_expiration },
+      { value: 'mobile_data_limit', label: t.alerts.types.mobile_data_limit },
     ],
     [t]
   );
@@ -136,7 +167,7 @@ export function AlertsView() {
 
   useEffect(() => {
     if (data) {
-      setAlerts(data);
+      setAlerts([...data].sort((a, b) => b.timestamp.localeCompare(a.timestamp)));
     }
   }, [data]);
 
@@ -178,18 +209,60 @@ export function AlertsView() {
     setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }));
   }, []);
 
+  const dateScopedAlerts = useMemo(() => {
+    return alerts.filter((item) => {
+      const itemDate = item.timestamp.slice(0, 10);
+      return itemDate >= dateRange.start && itemDate <= dateRange.end;
+    });
+  }, [alerts, dateRange.start, dateRange.end]);
+
   const countsByType = useMemo(() => {
-    const counts: Record<AlertType, number> = {
-      full_tank: 0,
-      sudden_decrease: 0,
-      low_level: 0,
-      refuel: 0,
+    const counts: Record<AlertType, { total: number; active: number }> = {
+      full_tank: { total: 0, active: 0 },
+      sudden_decrease: { total: 0, active: 0 },
+      low_level: { total: 0, active: 0 },
+      refuel: { total: 0, active: 0 },
+      mobile_plan_expiration: { total: 0, active: 0 },
+      mobile_data_limit: { total: 0, active: 0 },
     };
-    alerts.forEach((a) => {
-      counts[a.type] += 1;
+    dateScopedAlerts.forEach((a) => {
+      counts[a.type].total += 1;
+      if (a.status === 'unacknowledged') {
+        counts[a.type].active += 1;
+      }
     });
     return counts;
-  }, [alerts]);
+  }, [dateScopedAlerts]);
+
+  const alertTrendSeries = useMemo(() => {
+    const uniqueDates = Array.from(
+      new Set(dateScopedAlerts.map((a) => a.timestamp.slice(0, 10)))
+    ).sort((a, b) => a.localeCompare(b));
+
+    const series: Record<AlertType, TimeSeriesDataPoint[]> = {
+      full_tank: [],
+      sudden_decrease: [],
+      low_level: [],
+      refuel: [],
+      mobile_plan_expiration: [],
+      mobile_data_limit: [],
+    };
+
+    ALL_ALERT_TYPES.forEach((type) => {
+      const byDate = new Map<string, number>();
+      dateScopedAlerts.forEach((item) => {
+        if (item.type !== type) return;
+        const d = item.timestamp.slice(0, 10);
+        byDate.set(d, (byDate.get(d) ?? 0) + 1);
+      });
+      series[type] = uniqueDates.map((date) => ({
+        date,
+        value: byDate.get(date) ?? 0,
+      }));
+    });
+
+    return series;
+  }, [dateScopedAlerts]);
 
   const unacknowledgedCount = useMemo(
     () => alerts.filter((a) => a.status === 'unacknowledged').length,
@@ -198,12 +271,9 @@ export function AlertsView() {
 
   const filteredAlerts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return alerts.filter((item) => {
+    return dateScopedAlerts.filter((item) => {
       if (typeFilter !== 'all' && item.type !== typeFilter) return false;
       if (statusFilter !== 'all' && item.status !== statusFilter) return false;
-
-      const itemDate = item.timestamp.slice(0, 10);
-      if (itemDate < dateRange.start || itemDate > dateRange.end) return false;
 
       if (q) {
         const matchesVehicle = item.vehicleNo.toLowerCase().includes(q);
@@ -213,7 +283,7 @@ export function AlertsView() {
       }
       return true;
     });
-  }, [alerts, typeFilter, statusFilter, dateRange.start, dateRange.end, searchQuery]);
+  }, [dateScopedAlerts, typeFilter, statusFilter, searchQuery]);
 
   useEffect(() => {
     setCurrentPage(1);
@@ -406,10 +476,14 @@ export function AlertsView() {
         </div>
       ) : null}
 
-      <section aria-label="Alert counts by type" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {(Object.keys(ALERT_VISUALS) as AlertType[]).map((type) => {
+      <section
+        aria-label="Alert counts by type"
+        className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"
+      >
+        {ALL_ALERT_TYPES.map((type) => {
           const visual = ALERT_VISUALS[type];
           const isSelected = typeFilter === type;
+          const stats = countsByType[type];
           return (
             <button
               key={type}
@@ -417,14 +491,21 @@ export function AlertsView() {
               onClick={() => setTypeFilter((prev) => (prev === type ? 'all' : type))}
               aria-pressed={isSelected}
               className={cn(
-                'flex items-center justify-between rounded-card border bg-white p-4 text-start shadow-card transition-all duration-150 hover:shadow-card-hover',
+                'flex items-center justify-between gap-3 rounded-card border bg-white p-4 text-start shadow-card transition-all duration-150 hover:shadow-card-hover',
                 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean',
                 isSelected ? 'border-ocean ring-1 ring-ocean/30' : 'border-line/80'
               )}
             >
-              <div>
-                <p className="text-xs font-medium text-ink-muted">{t.alerts.types[type]}</p>
-                <p className="mt-1 text-2xl font-bold text-ink">{countsByType[type]}</p>
+              <div className="min-w-0">
+                <p className="truncate text-xs font-medium text-ink-muted">
+                  {t.alerts.types[type]}
+                </p>
+                <div className="mt-1 flex items-baseline gap-2">
+                  <p className="text-2xl font-bold text-ink">{stats.total}</p>
+                  <span className="text-xs font-medium text-ink-muted">
+                    {stats.active} {t.alerts.activeLabel}
+                  </span>
+                </div>
               </div>
               <span
                 aria-hidden="true"
@@ -449,7 +530,7 @@ export function AlertsView() {
           value={typeFilter}
           onChange={(e) => setTypeFilter(e.target.value)}
           options={alertTypeOptions}
-          wrapperClassName="w-full sm:w-44"
+          wrapperClassName="w-full sm:w-52"
         />
         <Select
           aria-label="Filter by status"
@@ -471,6 +552,32 @@ export function AlertsView() {
           leftIcon={<Search className="h-4 w-4" />}
           wrapperClassName="w-full sm:w-56"
         />
+      </section>
+
+      {/* Alert Activity Figures for All Six Alert Types */}
+      <section aria-label={t.alerts.figuresTitle} className="space-y-3">
+        <div>
+          <h3 className="text-base font-semibold text-ink">{t.alerts.figuresTitle}</h3>
+          <p className="text-xs text-ink-muted">{t.alerts.figuresSubtitle}</p>
+        </div>
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
+          {ALL_ALERT_TYPES.map((type) => {
+            const visual = ALERT_VISUALS[type];
+            const stats = countsByType[type];
+            return (
+              <AreaChart
+                key={type}
+                title={t.alerts.types[type]}
+                subtitle={`${stats.total} ${t.alerts.triggeredLabel} · ${stats.active} ${t.alerts.activeLabel}`}
+                data={alertTrendSeries[type]}
+                color={visual.chartColor}
+                valueType="count"
+                showTimeframeToggle={false}
+                loading={loading}
+              />
+            );
+          })}
+        </div>
       </section>
 
       <Card noPadding>

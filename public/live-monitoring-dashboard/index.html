@@ -41,7 +41,18 @@
       code, pre {
         font-family: var(--font-mono);
       }
+      html.ts-hide-top-bar .ts-navbar-header {
+        display: none !important;
+      }
+      html.ts-hide-top-bar .ts-monitor-body.fleet-layout {
+        height: 100vh !important;
+      }
     </style>
+    <script>
+      if (new URLSearchParams(window.location.search).get('hideHeader') === '1' || window.self !== window.top) {
+        document.documentElement.classList.add('ts-hide-top-bar');
+      }
+    </script>
     <script type="module" crossorigin src="./assets/index-DwSLqFmd.js"></script>
     <link rel="stylesheet" crossorigin href="./assets/index-CH2oWCJ5.css">
   </head>

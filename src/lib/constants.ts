@@ -21,8 +21,8 @@ export const NAV_ITEMS = [
   { label: 'Daily Fuel Report', path: ROUTES.DAILY_REPORT, icon: 'CalendarDays' },
   { label: 'Monthly Fuel Report', path: ROUTES.MONTHLY_REPORT, icon: 'CalendarRange' },
   { label: 'Annual Fuel Report', path: ROUTES.ANNUAL_REPORT, icon: 'CalendarCheck' },
-  { label: 'Alerts', path: ROUTES.ALERTS, icon: 'Bell' },
-  { label: 'Cost Analysis', path: ROUTES.COST_ANALYSIS, icon: 'Banknote' },
+  { label: 'Fuel Alerts', path: ROUTES.ALERTS, icon: 'Bell' },
+  { label: 'Fuel Cost Analysis', path: ROUTES.COST_ANALYSIS, icon: 'Banknote' },
   { label: 'Refuel Report', path: ROUTES.REFUEL_REPORT, icon: 'Fuel' },
   { label: 'Leak Report', path: ROUTES.LEAK_REPORT, icon: 'AlertTriangle' },
 ] as const;

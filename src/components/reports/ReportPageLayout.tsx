@@ -17,6 +17,7 @@ export interface ReportPageLayoutProps {
   mlBadgeTooltip?: string;
   filterControls?: React.ReactNode;
   summaryStats?: React.ReactNode;
+  figures?: React.ReactNode;
   pagination?: React.ReactNode;
   children: React.ReactNode;
 }
@@ -33,6 +34,7 @@ export function ReportPageLayout({
   mlBadgeTooltip,
   filterControls,
   summaryStats,
+  figures,
   pagination,
   children,
 }: ReportPageLayoutProps) {
@@ -63,6 +65,8 @@ export function ReportPageLayout({
       </div>
 
       {summaryStats ? <div>{summaryStats}</div> : null}
+
+      {figures ? <div>{figures}</div> : null}
 
       <section
         aria-label="Report filters and export actions"

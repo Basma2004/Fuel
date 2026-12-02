@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { AlertsView } from '@/components/alerts/AlertsView';
 
 export const metadata: Metadata = {
-  title: 'Alerts | Fox Company',
+  title: 'Fuel Alerts | Fox Company',
   description: 'Instant fuel anomaly notifications, severity filtering, and acknowledgement log',
 };
 

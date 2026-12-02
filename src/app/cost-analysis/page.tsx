@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { CostAnalysisView } from '@/components/cost';
 
 export const metadata: Metadata = {
-  title: 'Cost Analysis | Fox Company',
+  title: 'Fuel Cost Analysis | Fox Company',
   description:
     'Fleet fuel financial analytics in EGP: total spend, cost per kilometer, leak loss, budget variance, cost trends, and vehicle savings breakdown',
 };

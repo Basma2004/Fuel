@@ -58,6 +58,7 @@ export interface DailyReportRow {
   deviceId: string;
   fleetGroup: string;
   tripStatus: TripCompletionStatus;
+  operatingHours: number; // hrs
   totalDistance: number; // km
   fuelConsumedLiters: number; // Ltr (used for weighted fleet Fuel Rate)
   fuelRateKmPerL: number; // km/L
@@ -65,7 +66,8 @@ export interface DailyReportRow {
   totalRefueledLiters: number; // Liters
   leakEvents: number;
   leakedLiters: number; // Liters
-  totalSpendEgp: number; // EGP
+  totalRefuelCostEgp: number; // EGP
+  totalLeakCostEgp: number; // EGP
   invoiceRef: string;
 }
 
@@ -77,6 +79,7 @@ export interface MonthlyReportRow {
   month: string; // e.g., "May 2025"
   tripStatus: TripCompletionStatus;
   completedTrips: number;
+  operatingHours: number; // hrs
   totalDistance: number; // km
   fuelConsumedLiters: number; // Ltr
   fuelRateKmPerL: number; // km/L
@@ -84,7 +87,8 @@ export interface MonthlyReportRow {
   totalRefueledLiters: number; // Liters
   leakEvents: number;
   leakedLiters: number; // Liters
-  totalSpendEgp: number; // EGP
+  totalRefuelCostEgp: number; // EGP
+  totalLeakCostEgp: number; // EGP
   remarks: string;
   invoiceRef: string;
 }
@@ -95,6 +99,7 @@ export interface AnnualReportRow {
   year: number;
   tripStatus: TripCompletionStatus;
   completedTrips: number;
+  operatingHours: number; // hrs
   totalDistance: number; // km
   fuelConsumedLiters: number; // Ltr
   fuelRateKmPerL: number; // km/L
@@ -103,7 +108,8 @@ export interface AnnualReportRow {
   totalRefueledLiters: number; // Liters
   leakEvents: number;
   leakedLiters: number; // Liters
-  totalSpendEgp: number; // EGP
+  totalRefuelCostEgp: number; // EGP
+  totalLeakCostEgp: number; // EGP
   invoiceRef: string;
 }
 
@@ -158,7 +164,13 @@ export interface LiveMonitoringData {
 }
 
 // ---- Alerts ----
-export type AlertType = 'full_tank' | 'sudden_decrease' | 'low_level' | 'refuel';
+export type AlertType =
+  | 'full_tank'
+  | 'sudden_decrease'
+  | 'low_level'
+  | 'refuel'
+  | 'mobile_plan_expiration'
+  | 'mobile_data_limit';
 export type AlertStatus = 'acknowledged' | 'unacknowledged';
 export type AlertSeverity = 'high' | 'medium' | 'low';
 
@@ -170,6 +182,10 @@ export interface AlertItem {
   status: AlertStatus;
   message: string;
   severity: AlertSeverity;
+  simNumber?: string;
+  planExpiryDate?: string;
+  dataUsedGb?: number;
+  dataLimitGb?: number;
 }
 
 export interface AbnormalAlert {
@@ -225,6 +241,7 @@ export interface MonthlyCostTrendPoint {
   actualSpendEgp: number;
   plannedBudgetEgp: number;
   distanceKm: number;
+  operatingHours: number;
   leakLossEgp: number;
 }
 
@@ -232,10 +249,12 @@ export interface VehicleCostEfficiencyRow {
   vehicleNo: string;
   fleetGroup: string;
   distanceKm: number;
+  operatingHours: number;
   fuelConsumedLiters: number;
   totalFuelCostEgp: number;
   plannedBudgetEgp: number;
   costPerKmEgp: number;
+  costPerOperatingHourEgp: number;
   idleHours: number;
   idleFuelLiters: number;
   idleWasteCostEgp: number;
@@ -248,11 +267,14 @@ export interface CostAnalysisData {
   currency: 'EGP';
   fuelUnitPriceEgp: number;
   targetCostPerKmEgp: number;
+  targetCostPerHourEgp?: number;
   monthlyTrends: MonthlyCostTrendPoint[];
   vehicles: VehicleCostEfficiencyRow[];
 }
 
 // ---- Refuel Report (EGP) ----
+export type RefuelResolutionStatus = 'unresolved' | 'investigating' | 'resolved';
+
 export interface RefuelEventRow {
   id: string;
   timestamp: string; // ISO datetime
@@ -271,6 +293,7 @@ export interface RefuelEventRow {
   unitPriceEgp: number;
   totalCostEgp: number;
   receiptRef: string;
+  resolutionStatus: RefuelResolutionStatus;
 }
 
 // ---- Leak Report (EGP) ----

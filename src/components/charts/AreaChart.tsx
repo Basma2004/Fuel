@@ -13,16 +13,20 @@ import {
 } from 'recharts';
 import { useTranslation } from '@/components/providers/LanguageProvider';
 import type { TimeSeriesDataPoint } from '@/types';
-import { formatCurrency, formatNumber } from '@/lib/utils';
+import { formatCurrency, formatEgp, formatNumber } from '@/lib/utils';
 import { ChartCard } from './ChartCard';
 
 export type AreaChartValueType =
   | 'liters'
   | 'currency'
+  | 'egp'
+  | 'egpPerKm'
+  | 'egpPerHr'
   | 'hours'
   | 'km'
   | 'kmPerL'
-  | 'lPer100km';
+  | 'lPer100km'
+  | 'count';
 
 export interface AreaChartProps {
   title: string;
@@ -48,6 +52,7 @@ interface UnitLabels {
   km: string;
   kmPerL: string;
   lPer100km: string;
+  events: string;
 }
 
 interface CustomTooltipProps {
@@ -97,6 +102,17 @@ function formatYAxisTick(value: number, valueType: AreaChartValueType): string {
     if (value >= 1000) return `₹${Math.round(value / 1000)}k`;
     return `₹${value}`;
   }
+  if (valueType === 'egp') {
+    if (value >= 1000000) return `EGP ${(value / 1000000).toFixed(1)}M`;
+    if (value >= 1000) return `EGP ${(value / 1000).toFixed(1)}k`;
+    return `EGP ${Math.round(value)}`;
+  }
+  if (valueType === 'egpPerKm') {
+    return `EGP ${value.toFixed(2)}`;
+  }
+  if (valueType === 'egpPerHr') {
+    return `EGP ${Math.round(value)}`;
+  }
   if (valueType === 'kmPerL' || valueType === 'lPer100km') {
     return Number.isInteger(value) ? String(value) : value.toFixed(1);
   }
@@ -116,6 +132,12 @@ function formatValueWithUnit(
   switch (valueType) {
     case 'currency':
       return formatCurrency(value);
+    case 'egp':
+      return formatEgp(value);
+    case 'egpPerKm':
+      return `EGP ${value.toFixed(2)}/km`;
+    case 'egpPerHr':
+      return `EGP ${value.toFixed(2)}/hr`;
     case 'liters':
       return `${formatNumber(value)} ${units.ltr}`;
     case 'hours':
@@ -126,6 +148,8 @@ function formatValueWithUnit(
       return `${value.toFixed(2)} ${units.kmPerL}`;
     case 'lPer100km':
       return `${value.toFixed(2)} ${units.lPer100km}`;
+    case 'count':
+      return `${formatNumber(value, 0)} ${units.events}`;
   }
 }
 
@@ -174,6 +198,7 @@ export function AreaChart({
       km: t.common.km,
       kmPerL: t.common.kmPerL,
       lPer100km: t.common.lPer100km,
+      events: t.common.events,
     }),
     [t]
   );
@@ -188,7 +213,12 @@ export function AreaChart({
 
   const effectiveAggregation: 'sum' | 'average' =
     aggregation ??
-    (valueType === 'kmPerL' || valueType === 'lPer100km' ? 'average' : 'sum');
+    (valueType === 'kmPerL' ||
+    valueType === 'lPer100km' ||
+    valueType === 'egpPerKm' ||
+    valueType === 'egpPerHr'
+      ? 'average'
+      : 'sum');
 
   const chartData = useMemo<ChartPoint[]>(() => {
     if (!showTimeframeToggle || timeframe === 'daily') {
@@ -266,7 +296,11 @@ export function AreaChart({
               tick={{ fontSize: 11, fill: '#4A5872' }}
               tickLine={false}
               axisLine={false}
-              width={56}
+              width={
+                valueType === 'egp' || valueType === 'egpPerKm' || valueType === 'egpPerHr'
+                  ? 72
+                  : 56
+              }
               tickFormatter={(val: number) => formatYAxisTick(val, valueType)}
             />
             <Tooltip content={<AreaTooltip valueType={valueType} color={color} units={units} />} />
@@ -288,7 +322,14 @@ export function AreaChart({
         <thead>
           <tr>
             <th scope="col">Period</th>
-            <th scope="col">{valueType === 'currency' ? 'Cost' : 'Value'}</th>
+            <th scope="col">
+              {valueType === 'currency' ||
+              valueType === 'egp' ||
+              valueType === 'egpPerKm' ||
+              valueType === 'egpPerHr'
+                ? 'Cost'
+                : 'Value'}
+            </th>
           </tr>
         </thead>
         <tbody>

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { format } from 'date-fns';
 import {
   Banknote,
@@ -8,14 +8,19 @@ import {
   Check,
   Download,
   Droplets,
+  ExternalLink,
   Fuel,
   Gauge,
+  Maximize2,
+  Minus,
+  RefreshCw,
   Route,
+  TrendingDown,
+  TrendingUp,
   Truck,
 } from 'lucide-react';
-import { KPICard } from '@/components/dashboard';
 import { useTranslation } from '@/components/providers/LanguageProvider';
-import { Button, ErrorState, Select, Skeleton, toast } from '@/components/ui';
+import { Badge, Button, ErrorState, Select, toast } from '@/components/ui';
 import { useSimulatedFetch } from '@/hooks/useSimulatedFetch';
 import {
   translateFleetGroup,
@@ -23,10 +28,14 @@ import {
   translateKpiTitle,
   translateKpiValue,
 } from '@/lib/i18n';
+import { cn, formatPercent } from '@/lib/utils';
 import { api } from '@/services/api';
 import { useAppStore } from '@/store/useAppStore';
 import type { KPICard as KPICardData } from '@/types';
-import { LiveMonitoringDashboardEmbed } from './LiveMonitoringDashboardEmbed';
+import {
+  LiveMonitoringDashboardEmbed,
+  type LiveDashboardStatusInfo,
+} from './LiveMonitoringDashboardEmbed';
 
 interface LiveKPIVisual {
   icon: React.ReactNode;
@@ -35,28 +44,28 @@ interface LiveKPIVisual {
 }
 
 const LIVE_KPI_VISUAL_MAP: Record<string, LiveKPIVisual> = {
-  'total-fuel-cost': {
-    icon: <Banknote className="h-5 w-5" />,
+  'total-refuel-cost': {
+    icon: <Banknote className="h-4 w-4" />,
     iconBg: 'bg-primary-50 text-ocean-strong',
     positiveIsGood: false,
   },
   'total-fuel-consumption': {
-    icon: <Fuel className="h-5 w-5" />,
+    icon: <Fuel className="h-4 w-4" />,
     iconBg: 'bg-[#E6F4F5] text-turquoise-deep',
     positiveIsGood: false,
   },
-  'average-mileage': {
-    icon: <Gauge className="h-5 w-5" />,
+  'fuel-consumption-rate': {
+    icon: <Gauge className="h-4 w-4" />,
     iconBg: 'bg-success-light text-success-dark',
     positiveIsGood: true,
   },
   'total-distance': {
-    icon: <Route className="h-5 w-5" />,
+    icon: <Route className="h-4 w-4" />,
     iconBg: 'bg-[#E8F4FA] text-ocean',
     positiveIsGood: true,
   },
   'total-refuels': {
-    icon: <Droplets className="h-5 w-5" />,
+    icon: <Droplets className="h-4 w-4" />,
     iconBg: 'bg-[#ECEFFA] text-royal',
     positiveIsGood: true,
   },
@@ -72,6 +81,10 @@ function formatEgp(value: number): string {
 
 function formatKm(value: number): string {
   return `${new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(value)} km`;
+}
+
+function formatLiters(value: number): string {
+  return `${new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(value)} Ltr`;
 }
 
 function escapeCsvCell(value: string | number): string {
@@ -91,8 +104,22 @@ export function LiveMonitoringView() {
   const [exporting, setExporting] = useState(false);
   const [exportedRecently, setExportedRecently] = useState(false);
 
+  // Unified map workspace controls (eliminating duplicate second header bar)
+  const [mapReloadSignal, setMapReloadSignal] = useState(0);
+  const [mapExpanded, setMapExpanded] = useState(false);
+  const [mapStatus, setMapStatus] = useState<LiveDashboardStatusInfo>({
+    sourceMode: 'checking',
+    iframeLoaded: false,
+    dashboardReady: false,
+    externalOpenUrl: '',
+  });
+
   useEffect(() => {
     setSelectedDateTime(getCurrentLocalDateTime());
+  }, []);
+
+  const handleMapStatusChange = useCallback((next: LiveDashboardStatusInfo) => {
+    setMapStatus(next);
   }, []);
 
   const vehicleGroupOptions = useMemo(
@@ -135,6 +162,8 @@ export function LiveMonitoringView() {
     if (!kpiData) return [];
 
     const cards: KPICardData[] = [];
+    const consumptionKpi = kpiData.kpis.find((item) => item.id === 'total-fuel-consumption');
+    const totalRefueledLiters = Math.round((consumptionKpi?.value ?? 91246) * 1.039);
 
     for (const kpi of kpiData.kpis) {
       if (kpi.id === 'total-vehicles') {
@@ -144,11 +173,17 @@ export function LiveMonitoringView() {
       if (kpi.id === 'total-fuel-cost') {
         cards.push({
           ...kpi,
+          id: 'total-refuel-cost',
+          title: 'Total Refuel Cost',
           unit: 'EGP',
           formattedValue: formatEgp(kpi.value),
         });
       } else if (kpi.id === 'average-mileage') {
-        cards.push(kpi);
+        cards.push({
+          ...kpi,
+          id: 'fuel-consumption-rate',
+          title: 'Fuel Consumption Rate',
+        });
         cards.push({
           id: 'total-distance',
           title: t.liveMonitoring.totalDistance,
@@ -164,7 +199,9 @@ export function LiveMonitoringView() {
           ...kpi,
           id: 'total-refuels',
           title: t.liveMonitoring.totalRefuels,
-          unit: 'Refuels',
+          value: totalRefueledLiters,
+          formattedValue: formatLiters(totalRefueledLiters),
+          unit: 'Ltr',
         });
       } else {
         cards.push(kpi);
@@ -220,15 +257,20 @@ export function LiveMonitoringView() {
     }, 300);
   };
 
+  const isMapActive =
+    mapStatus.sourceMode === 'bundle' ||
+    mapStatus.sourceMode === 'dev' ||
+    mapStatus.sourceMode === 'custom';
+
   return (
-    <div className="space-y-6">
-      {/* 1. Top Control Bar */}
+    <div className="overflow-hidden rounded-card border border-line/80 bg-white shadow-card">
+      {/* 1. Unified Command Bar (Date/Time, Fleet Scope, Active Vehicles, Map Actions & Export) */}
       <section
         aria-label="Live monitoring controls and fleet status"
-        className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-line/80 bg-white p-4 shadow-card"
+        className="flex flex-wrap items-center justify-between gap-2.5 border-b border-line/70 bg-offwhite/60 px-4 py-3"
       >
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex h-10 items-center gap-2 rounded-xl border border-line bg-white px-3 shadow-sm focus-within:border-ocean focus-within:ring-2 focus-within:ring-ocean/20">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex h-9 items-center gap-2 rounded-xl border border-line bg-white px-2.5 shadow-sm transition-colors hover:border-slate focus-within:border-ocean focus-within:ring-2 focus-within:ring-ocean/20">
             <CalendarClock className="h-4 w-4 shrink-0 text-ocean-strong" aria-hidden="true" />
             <label htmlFor="live-datetime" className="sr-only">
               {t.liveMonitoring.selectDateTime}
@@ -238,7 +280,7 @@ export function LiveMonitoringView() {
               type="datetime-local"
               value={selectedDateTime}
               onChange={(e) => setSelectedDateTime(e.target.value)}
-              className="bg-transparent text-sm font-medium text-ink focus:outline-none focus-visible:ring-0"
+              className="bg-transparent text-xs font-medium text-ink focus:outline-none focus-visible:ring-0 sm:text-sm"
             />
             <button
               type="button"
@@ -254,88 +296,213 @@ export function LiveMonitoringView() {
             value={filters.vehicleGroup}
             onChange={(e) => setVehicleGroup(e.target.value)}
             options={vehicleGroupOptions}
+            className="h-9 text-xs sm:text-sm"
             wrapperClassName="w-full sm:w-44"
           />
 
           <div
             aria-label={`${t.common.activeVehicles} ${activeVehiclesCount}`}
-            className="inline-flex h-10 items-center gap-2.5 rounded-xl border border-ocean/20 bg-primary-50/70 px-3.5"
+            className="inline-flex h-9 items-center gap-2 rounded-xl border border-ocean/20 bg-primary-50/80 px-3"
           >
-            <span className="relative flex h-2.5 w-2.5 shrink-0" aria-hidden="true">
+            <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success opacity-75" />
-              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-success" />
+              <span className="relative inline-flex h-2 w-2 rounded-full bg-success-dark" />
             </span>
-            <Truck className="h-4 w-4 shrink-0 text-ocean-strong" aria-hidden="true" />
+            <Truck className="h-3.5 w-3.5 shrink-0 text-ocean-strong" aria-hidden="true" />
             <span className="text-xs font-medium text-ink-muted">{t.common.activeVehicles}</span>
             <span className="text-sm font-bold text-ink">{activeVehiclesCount}</span>
           </div>
         </div>
 
-        <Button
-          variant="primary"
-          loading={exporting}
-          onClick={handleExportReport}
-          leftIcon={
-            exportedRecently ? (
-              <Check className="h-4 w-4" />
-            ) : (
-              <Download className="h-4 w-4" />
-            )
-          }
-        >
-          {exportedRecently ? t.common.reportExported : t.common.exportReport}
-        </Button>
+        {/* Right: Unified Map Sync Status, Map Utility Controls & Report Export */}
+        <div className="flex flex-wrap items-center gap-2">
+          {isMapActive ? (
+            <Badge
+              variant={mapStatus.dashboardReady || mapStatus.iframeLoaded ? 'success' : 'info'}
+              size="sm"
+              dot
+              pulse={mapStatus.dashboardReady || mapStatus.iframeLoaded}
+              className="border border-line/60 px-2.5 py-1"
+            >
+              {mapStatus.dashboardReady
+                ? 'GPS Live'
+                : mapStatus.iframeLoaded
+                  ? 'Map Ready'
+                  : 'Syncing...'}
+            </Badge>
+          ) : null}
+
+          {isMapActive ? (
+            <div className="inline-flex items-center gap-1 border-e border-line/80 pe-2">
+              <button
+                type="button"
+                onClick={() => setMapReloadSignal((prev) => prev + 1)}
+                title="Reload GPS map"
+                aria-label="Reload GPS map"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-white text-ink-muted transition-colors hover:bg-mist hover:text-ink"
+              >
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+
+              {mapStatus.externalOpenUrl ? (
+                <a
+                  href={mapStatus.externalOpenUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title="Open GPS dashboard in new tab"
+                  aria-label="Open GPS dashboard in new tab"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-white text-ink-muted transition-colors hover:bg-mist hover:text-ink"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                </a>
+              ) : null}
+
+              <button
+                type="button"
+                onClick={() => setMapExpanded(true)}
+                title="Expand GPS dashboard fullscreen"
+                aria-label="Expand GPS dashboard fullscreen"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-white text-ink-muted transition-colors hover:bg-mist hover:text-ink"
+              >
+                <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
+          ) : null}
+
+          <Button
+            variant="primary"
+            size="sm"
+            loading={exporting}
+            onClick={handleExportReport}
+            className="h-9 px-4"
+            leftIcon={
+              exportedRecently ? (
+                <Check className="h-3.5 w-3.5" />
+              ) : (
+                <Download className="h-3.5 w-3.5" />
+              )
+            }
+          >
+            {exportedRecently ? t.common.reportExported : t.common.exportReport}
+          </Button>
+        </div>
       </section>
 
-      {/* 2. 5 Summary KPI Cards Side-by-Side */}
+      {/* 2. Seamless 5-Metric Summary Band (directly connected to the Live Map below) */}
       {kpiLoading ? (
         <section
           aria-label="Live Monitoring Key Performance Indicators"
-          className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5"
+          className="grid grid-cols-1 divide-y divide-line/70 border-b border-line/80 bg-white sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-5 lg:divide-x rtl:lg:divide-x-reverse"
         >
           {Array.from({ length: 5 }).map((_, idx) => (
-            <Skeleton key={idx} variant="card" />
+            <div key={idx} className="space-y-2.5 p-4">
+              <div className="flex items-center justify-between">
+                <div className="h-3 w-24 animate-pulse rounded bg-mist" />
+                <div className="h-8 w-8 animate-pulse rounded-lg bg-mist" />
+              </div>
+              <div className="h-6 w-28 animate-pulse rounded bg-mist" />
+              <div className="h-4 w-20 animate-pulse rounded-full bg-mist" />
+            </div>
           ))}
         </section>
       ) : kpiError || liveKpis.length === 0 ? (
-        <ErrorState
-          compact
-          title={t.liveMonitoring.loadError}
-          message={kpiError ?? t.common.errorMessage}
-          onRetry={refetchKpis}
-        />
+        <div className="border-b border-line/80 p-4">
+          <ErrorState
+            compact
+            title={t.liveMonitoring.loadError}
+            message={kpiError ?? t.common.errorMessage}
+            onRetry={refetchKpis}
+            className="border-0 shadow-none"
+          />
+        </div>
       ) : (
         <section
           aria-label="Live Monitoring Key Performance Indicators"
-          className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5"
+          className="grid grid-cols-1 divide-y divide-line/70 border-b border-line/80 bg-white sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-5 lg:divide-x rtl:lg:divide-x-reverse"
         >
           {liveKpis.map((kpi) => {
             const visual = LIVE_KPI_VISUAL_MAP[kpi.id] ?? {
-              icon: <Fuel className="h-5 w-5" />,
+              icon: <Fuel className="h-4 w-4" />,
               iconBg: 'bg-primary-50 text-ocean-strong',
               positiveIsGood: true,
             };
 
+            const isFavorable =
+              kpi.changeDirection === 'neutral'
+                ? null
+                : visual.positiveIsGood
+                  ? kpi.changeDirection === 'up'
+                  : kpi.changeDirection === 'down';
+
+            const trendColorClass =
+              isFavorable === null
+                ? 'bg-mist text-ink-muted'
+                : isFavorable
+                  ? 'bg-success-light text-success-dark'
+                  : 'bg-danger-light text-danger-dark';
+
             return (
-              <KPICard
+              <div
                 key={kpi.id}
-                title={translateKpiTitle(kpi.id, kpi.title, lang)}
-                value={translateKpiValue(kpi.id, kpi.formattedValue, lang)}
-                changePercent={kpi.changePercent}
-                changeDirection={kpi.changeDirection}
-                subtitle={translateKpiSubtitle(kpi.comparedTo, lang)}
-                icon={visual.icon}
-                iconContainerClassName={visual.iconBg}
-                positiveIsGood={visual.positiveIsGood}
-                className="p-4"
-              />
+                className="group flex min-w-0 flex-col justify-between px-4 py-3.5 transition-colors duration-150 hover:bg-offwhite/60"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <p className="truncate text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
+                    {translateKpiTitle(kpi.id, kpi.title, lang)}
+                  </p>
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-transform duration-150 group-hover:scale-105',
+                      visual.iconBg
+                    )}
+                  >
+                    {visual.icon}
+                  </span>
+                </div>
+
+                <p className="mt-2 truncate text-xl font-bold tracking-tight text-ink 2xl:text-2xl">
+                  {translateKpiValue(kpi.id, kpi.formattedValue, lang)}
+                </p>
+
+                <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                  <span
+                    className={cn(
+                      'inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[11px] font-semibold',
+                      trendColorClass
+                    )}
+                  >
+                    {kpi.changeDirection === 'up' ? (
+                      <TrendingUp className="h-3 w-3" aria-hidden="true" />
+                    ) : kpi.changeDirection === 'down' ? (
+                      <TrendingDown className="h-3 w-3" aria-hidden="true" />
+                    ) : (
+                      <Minus className="h-3 w-3" aria-hidden="true" />
+                    )}
+                    <span>
+                      {kpi.changeDirection === 'neutral'
+                        ? '0.0%'
+                        : formatPercent(kpi.changePercent)}
+                    </span>
+                  </span>
+                  <span className="truncate text-[11px] text-ink-muted">
+                    {translateKpiSubtitle(kpi.comparedTo, lang)}
+                  </span>
+                </div>
+              </div>
             );
           })}
         </section>
       )}
 
-      {/* 3. Integrated Live Monitoring Dashboard (Vue 3 + Leaflet GPS Module) */}
-      <LiveMonitoringDashboardEmbed />
+      {/* 3. Seamless Integrated Live Monitoring GPS Dashboard (zero duplicate container/header) */}
+      <LiveMonitoringDashboardEmbed
+        seamless
+        reloadSignal={mapReloadSignal}
+        expanded={mapExpanded}
+        onExpandedChange={setMapExpanded}
+        onStatusChange={handleMapStatusChange}
+      />
     </div>
   );
 }

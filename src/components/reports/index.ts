@@ -4,6 +4,11 @@ export {
   type ReportSummaryStripProps,
   type ReportMetricsSummary,
 } from './ReportSummaryStrip';
+export {
+  ReportFiguresGrid,
+  type ReportFiguresGridProps,
+  type ReportFiguresSeries,
+} from './ReportFiguresGrid';
 export { TrendSparkline, type TrendSparklineProps } from './TrendSparkline';
 export { DailyReportView } from './DailyReportView';
 export { MonthlyReportView } from './MonthlyReportView';

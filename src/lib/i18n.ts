@@ -317,11 +317,17 @@ export interface TranslationTree {
     loadError: string;
     ackSingleToast: string;
     ackAllToast: string;
+    triggeredLabel: string;
+    activeLabel: string;
+    figuresTitle: string;
+    figuresSubtitle: string;
     types: {
       full_tank: string;
       sudden_decrease: string;
       low_level: string;
       refuel: string;
+      mobile_plan_expiration: string;
+      mobile_data_limit: string;
     };
     cols: {
       alertType: string;
@@ -426,8 +432,8 @@ export const DICTIONARY: Record<Language, TranslationTree> = {
       monthlyReport: 'Monthly Fuel Report',
       annualReport: 'Annual Fuel Report',
       idleFuel: 'Idle Object Fuel',
-      alerts: 'Alerts',
-      costAnalysis: 'Cost Analysis',
+      alerts: 'Fuel Alerts',
+      costAnalysis: 'Fuel Cost Analysis',
       refuelReport: 'Refuel Report',
       leakReport: 'Leak Report',
       objectRegister: 'Object Register',
@@ -695,8 +701,8 @@ export const DICTIONARY: Record<Language, TranslationTree> = {
       },
     },
     alerts: {
-      title: 'Alerts',
-      subtitle: 'Instant notifications for fuel drops, low tanks, full fills, and refuel events.',
+      title: 'Fuel Alerts',
+      subtitle: 'Instant notifications for fuel drops, low tanks, full fills, refuel events, and SIM mobile data usage.',
       unacknowledgedBadge: 'Unacknowledged',
       acknowledgeVisible: 'Acknowledge Visible',
       exportAlerts: 'Export Alerts',
@@ -715,11 +721,17 @@ export const DICTIONARY: Record<Language, TranslationTree> = {
       loadError: 'Unable to load alerts',
       ackSingleToast: 'Alert acknowledged for vehicle',
       ackAllToast: 'Marked visible alerts as acknowledged.',
+      triggeredLabel: 'triggered',
+      activeLabel: 'active',
+      figuresTitle: 'Alert Activity by Type',
+      figuresSubtitle: 'Daily triggered alert counts and active totals across all six alert categories',
       types: {
         full_tank: 'Full Tank',
         sudden_decrease: 'Sudden Decrease',
         low_level: 'Low Level Tank',
         refuel: 'Refuel Event',
+        mobile_plan_expiration: 'Mobile Plan Expiration',
+        mobile_data_limit: 'Mobile Data Limit',
       },
       cols: {
         alertType: 'Alert Type',
@@ -822,8 +834,8 @@ export const DICTIONARY: Record<Language, TranslationTree> = {
       monthlyReport: 'تقرير الوقود الشهري',
       annualReport: 'تقرير الوقود السنوي',
       idleFuel: 'وقود التوقف (الخمول)',
-      alerts: 'التنبيهات',
-      costAnalysis: 'تحليل التكاليف',
+      alerts: 'تنبيهات الوقود',
+      costAnalysis: 'تحليل تكاليف الوقود',
       refuelReport: 'تقرير التزود بالوقود',
       leakReport: 'تقرير التسريبات',
       objectRegister: 'سجل المركبات',
@@ -1091,8 +1103,8 @@ export const DICTIONARY: Record<Language, TranslationTree> = {
       },
     },
     alerts: {
-      title: 'التنبيهات',
-      subtitle: 'إشعارات فورية للانخفاض المفاجئ في الوقود وانخفاض الخزان والامتلاء والتزود بالوقود.',
+      title: 'تنبيهات الوقود',
+      subtitle: 'إشعارات فورية للانخفاض المفاجئ في الوقود وانخفاض الخزان والامتلاء والتزود بالوقود واستهلاك بيانات شريحة SIM.',
       unacknowledgedBadge: 'غير مؤكد',
       acknowledgeVisible: 'تأكيد الظاهر',
       exportAlerts: 'تصدير التنبيهات',
@@ -1111,11 +1123,17 @@ export const DICTIONARY: Record<Language, TranslationTree> = {
       loadError: 'تعذّر تحميل التنبيهات',
       ackSingleToast: 'تم تأكيد التنبيه للمركبة',
       ackAllToast: 'تم تأكيد جميع التنبيهات الظاهرة.',
+      triggeredLabel: 'مُفعّل',
+      activeLabel: 'نشط',
+      figuresTitle: 'نشاط التنبيهات حسب النوع',
+      figuresSubtitle: 'عدد التنبيهات اليومية وإجمالي التنبيهات النشطة لجميع أنواع التنبيهات الستة',
       types: {
         full_tank: 'خزان ممتلئ',
         sudden_decrease: 'انخفاض مفاجئ',
         low_level: 'انخفاض مستوى الخزان',
         refuel: 'عملية تزود بالوقود',
+        mobile_plan_expiration: 'انتهاء باقة البيانات',
+        mobile_data_limit: 'حد استهلاك البيانات',
       },
       cols: {
         alertType: 'نوع التنبيه',
@@ -1198,12 +1216,14 @@ export const DICTIONARY: Record<Language, TranslationTree> = {
 
 const KPI_TITLES_AR: Record<string, string> = {
   'total-fuel-cost': 'إجمالي تكلفة الوقود',
+  'total-refuel-cost': 'إجمالي تكلفة التزود',
   'total-fuel-consumption': 'إجمالي استهلاك الوقود',
   'average-mileage': 'متوسط الكفاءة',
+  'fuel-consumption-rate': 'معدل استهلاك الوقود',
   'total-vehicles': 'إجمالي المركبات',
   'total-fuel-entries': 'إجمالي إدخالات الوقود',
   'total-distance': 'إجمالي المسافة',
-  'total-refuels': 'إجمالي عمليات التزود',
+  'total-refuels': 'إجمالي كمية التزود',
 };
 
 const KPI_SUBTITLES_AR: Record<string, string> = {
@@ -1288,7 +1308,7 @@ export function translateKpiValue(id: string, formattedValue: string, lang: Lang
   if (id === 'total-vehicles') {
     return formattedValue.replace('Active Vehicles', 'مركبة نشطة');
   }
-  if (id === 'total-fuel-entries' || id === 'total-refuels') {
+  if (id === 'total-fuel-entries') {
     return formattedValue.replace('This Month', 'هذا الشهر');
   }
   return formattedValue

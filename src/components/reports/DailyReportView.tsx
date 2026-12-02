@@ -21,6 +21,7 @@ import { api } from '@/services/api';
 import type { DailyReportRow } from '@/types';
 import { ReportPageLayout } from './ReportPageLayout';
 import { ReportSummaryStrip } from './ReportSummaryStrip';
+import { ReportFiguresGrid, type ReportFiguresSeries } from './ReportFiguresGrid';
 
 const PAGE_SIZE = 15;
 
@@ -49,6 +50,11 @@ const EXPORT_COLUMNS: ExportColumn<DailyReportRow>[] = [
   { key: 'endTime', header: 'End Time' },
   { key: 'name', header: 'Vehicle' },
   { key: 'fleetGroup', header: 'Vehicle Group' },
+  {
+    key: 'operatingHours',
+    header: 'Operating Hours (hrs)',
+    format: (val) => Number(val).toFixed(1),
+  },
   { key: 'totalDistance', header: 'Total Distance (km)' },
   {
     key: 'fuelRateKmPerL',
@@ -67,7 +73,8 @@ const EXPORT_COLUMNS: ExportColumn<DailyReportRow>[] = [
     format: (val) => Number(val).toFixed(1),
   },
   { key: 'leakEvents', header: 'Fuel Leak Events' },
-  { key: 'totalSpendEgp', header: 'Total Spend (EGP)' },
+  { key: 'totalRefuelCostEgp', header: 'Total Refuel Cost (EGP)' },
+  { key: 'totalLeakCostEgp', header: 'Total Leak Cost (EGP)' },
   { key: 'invoiceRef', header: 'Invoice Ref' },
 ];
 
@@ -137,22 +144,26 @@ export function DailyReportView() {
   const summaryMetrics = useMemo(() => {
     const totals = filteredRows.reduce(
       (acc, row) => ({
+        operatingHours: acc.operatingHours + row.operatingHours,
         totalDistance: acc.totalDistance + row.totalDistance,
         fuelConsumedLiters: acc.fuelConsumedLiters + row.fuelConsumedLiters,
         refuelCount: acc.refuelCount + row.refuelCount,
         totalRefueledLiters: acc.totalRefueledLiters + row.totalRefueledLiters,
         leakEvents: acc.leakEvents + row.leakEvents,
         leakedLiters: acc.leakedLiters + row.leakedLiters,
-        totalSpendEgp: acc.totalSpendEgp + row.totalSpendEgp,
+        totalRefuelCostEgp: acc.totalRefuelCostEgp + row.totalRefuelCostEgp,
+        totalLeakCostEgp: acc.totalLeakCostEgp + row.totalLeakCostEgp,
       }),
       {
+        operatingHours: 0,
         totalDistance: 0,
         fuelConsumedLiters: 0,
         refuelCount: 0,
         totalRefueledLiters: 0,
         leakEvents: 0,
         leakedLiters: 0,
-        totalSpendEgp: 0,
+        totalRefuelCostEgp: 0,
+        totalLeakCostEgp: 0,
       }
     );
 
@@ -162,15 +173,100 @@ export function DailyReportView() {
         : 0;
 
     return {
+      operatingHours: Number(totals.operatingHours.toFixed(1)),
       totalDistance: totals.totalDistance,
       fuelRateKmPerL,
       refuelCount: totals.refuelCount,
       totalRefueledLiters: totals.totalRefueledLiters,
       leakEvents: totals.leakEvents,
       leakedLiters: totals.leakedLiters,
-      totalSpendEgp: totals.totalSpendEgp,
+      totalRefuelCostEgp: totals.totalRefuelCostEgp,
+      totalLeakCostEgp: totals.totalLeakCostEgp,
     };
   }, [filteredRows]);
+
+  const figuresSeries = useMemo<ReportFiguresSeries>(() => {
+    const bySlot = new Map<
+      string,
+      {
+        operatingHours: number;
+        totalDistance: number;
+        fuelConsumedLiters: number;
+        refuelCount: number;
+        totalRefueledLiters: number;
+        leakedLiters: number;
+        totalRefuelCostEgp: number;
+        totalLeakCostEgp: number;
+      }
+    >();
+
+    for (const row of filteredRows) {
+      const slot = `${row.date}T${row.startTime}`;
+      const cur = bySlot.get(slot) ?? {
+        operatingHours: 0,
+        totalDistance: 0,
+        fuelConsumedLiters: 0,
+        refuelCount: 0,
+        totalRefueledLiters: 0,
+        leakedLiters: 0,
+        totalRefuelCostEgp: 0,
+        totalLeakCostEgp: 0,
+      };
+      cur.operatingHours += row.operatingHours;
+      cur.totalDistance += row.totalDistance;
+      cur.fuelConsumedLiters += row.fuelConsumedLiters;
+      cur.refuelCount += row.refuelCount;
+      cur.totalRefueledLiters += row.totalRefueledLiters;
+      cur.leakedLiters += row.leakedLiters;
+      cur.totalRefuelCostEgp += row.totalRefuelCostEgp;
+      cur.totalLeakCostEgp += row.totalLeakCostEgp;
+      bySlot.set(slot, cur);
+    }
+
+    const sortedSlots = Array.from(bySlot.entries()).sort(([a], [b]) => a.localeCompare(b));
+
+    return {
+      operatingHours: sortedSlots.map(([date, v]) => ({
+        date,
+        value: Number(v.operatingHours.toFixed(1)),
+      })),
+      totalDistance: sortedSlots.map(([date, v]) => ({ date, value: v.totalDistance })),
+      fuelRateKmPerL: sortedSlots.map(([date, v]) => ({
+        date,
+        value:
+          v.fuelConsumedLiters > 0
+            ? Number((v.totalDistance / v.fuelConsumedLiters).toFixed(2))
+            : 0,
+      })),
+      refuelCount: sortedSlots.map(([date, v]) => ({ date, value: v.refuelCount })),
+      totalRefueledLiters: sortedSlots.map(([date, v]) => ({
+        date,
+        value: Number(v.totalRefueledLiters.toFixed(1)),
+      })),
+      leakedLiters: sortedSlots.map(([date, v]) => ({
+        date,
+        value: Number(v.leakedLiters.toFixed(1)),
+      })),
+      totalRefuelCostEgp: sortedSlots.map(([date, v]) => ({
+        date,
+        value: Math.round(v.totalRefuelCostEgp),
+      })),
+      totalLeakCostEgp: sortedSlots.map(([date, v]) => ({
+        date,
+        value: Math.round(v.totalLeakCostEgp),
+      })),
+    };
+  }, [filteredRows]);
+
+  const figuresSubtitle = useMemo(() => {
+    const scope =
+      selectedVehicle !== 'all'
+        ? selectedVehicle
+        : selectedGroup !== 'all'
+          ? selectedGroup
+          : 'All Vehicles';
+    return `${scope} · ${formatReportDate(selectedDay)}`;
+  }, [selectedVehicle, selectedGroup, selectedDay]);
 
   const { exportCSV, exportJSON, exporting, exportedFormat } = useExport(
     filteredRows,
@@ -231,6 +327,13 @@ export function DailyReportView() {
         ),
       },
       {
+        key: 'operatingHours',
+        header: 'Operating Hours',
+        align: 'right',
+        sortable: true,
+        render: (val) => `${formatNumber(Number(val), 1)} hrs`,
+      },
+      {
         key: 'totalDistance',
         header: 'Total Distance (km)',
         align: 'right',
@@ -280,13 +383,27 @@ export function DailyReportView() {
         },
       },
       {
-        key: 'totalSpendEgp',
-        header: 'Total Spend (EGP)',
+        key: 'totalRefuelCostEgp',
+        header: 'Total Refuel Cost (EGP)',
         align: 'right',
         sortable: true,
         render: (val) => (
           <span className="font-semibold text-ink">{formatEgp(Number(val))}</span>
         ),
+      },
+      {
+        key: 'totalLeakCostEgp',
+        header: 'Total Leak Cost (EGP)',
+        align: 'right',
+        sortable: true,
+        render: (val) => {
+          const cost = Number(val);
+          return cost > 0 ? (
+            <span className="font-semibold text-danger-dark">{formatEgp(cost)}</span>
+          ) : (
+            <span className="text-ink-muted">EGP 0</span>
+          );
+        },
       },
       {
         key: 'invoiceRef',
@@ -314,6 +431,11 @@ export function DailyReportView() {
       mlBadgeTooltip="Feeds daily completed-trip efficiency & leak detection ML models"
       summaryStats={
         !loading && !error ? <ReportSummaryStrip metrics={summaryMetrics} /> : undefined
+      }
+      figures={
+        !loading && !error ? (
+          <ReportFiguresGrid series={figuresSeries} subtitle={figuresSubtitle} />
+        ) : undefined
       }
       filterControls={
         <>

@@ -10,6 +10,29 @@
       "severity": "high"
     },
     {
+      "id": "ALT-1031",
+      "type": "mobile_plan_expiration",
+      "vehicleNo": "MH12AB1234",
+      "timestamp": "2025-05-31T08:30:00Z",
+      "status": "unacknowledged",
+      "message": "SIM 8920-0145-8821 mobile data plan reached its expiration date (31 May 2025). Immediate renewal required to keep GPS telemetry online.",
+      "severity": "high",
+      "simNumber": "8920-0145-8821",
+      "planExpiryDate": "2025-05-31"
+    },
+    {
+      "id": "ALT-1032",
+      "type": "mobile_data_limit",
+      "vehicleNo": "KA05IJ7890",
+      "timestamp": "2025-05-31T08:20:00Z",
+      "status": "unacknowledged",
+      "message": "SIM 8920-0145-7740 reached 97% of monthly data quota (4.85 GB / 5.00 GB used; 154 MB remaining).",
+      "severity": "high",
+      "simNumber": "8920-0145-7740",
+      "dataUsedGb": 4.85,
+      "dataLimitGb": 5.0
+    },
+    {
       "id": "ALT-1002",
       "type": "low_level",
       "vehicleNo": "GJ01EF9012",
@@ -269,6 +292,121 @@
       "status": "acknowledged",
       "message": "Tank reached 100% capacity (110 L).",
       "severity": "low"
+    },
+    {
+      "id": "ALT-1033",
+      "type": "mobile_plan_expiration",
+      "vehicleNo": "GJ01EF9012",
+      "timestamp": "2025-05-30T16:10:00Z",
+      "status": "unacknowledged",
+      "message": "SIM 8920-0145-3319 mobile data plan expires in 2 days (02 Jun 2025). Schedule renewal to prevent tracker disconnection.",
+      "severity": "medium",
+      "simNumber": "8920-0145-3319",
+      "planExpiryDate": "2025-06-02"
+    },
+    {
+      "id": "ALT-1034",
+      "type": "mobile_data_limit",
+      "vehicleNo": "RJ14MN6789",
+      "timestamp": "2025-05-30T14:25:00Z",
+      "status": "unacknowledged",
+      "message": "SIM 8920-0145-5512 reached 100% mobile data capacity (2.00 GB / 2.00 GB limit reached). Telemetry speed throttled.",
+      "severity": "high",
+      "simNumber": "8920-0145-5512",
+      "dataUsedGb": 2.0,
+      "dataLimitGb": 2.0
+    },
+    {
+      "id": "ALT-1035",
+      "type": "mobile_plan_expiration",
+      "vehicleNo": "DL04GH3456",
+      "timestamp": "2025-05-29T12:00:00Z",
+      "status": "unacknowledged",
+      "message": "SIM 8920-0145-4410 mobile data plan expires in 4 days (03 Jun 2025).",
+      "severity": "medium",
+      "simNumber": "8920-0145-4410",
+      "planExpiryDate": "2025-06-03"
+    },
+    {
+      "id": "ALT-1036",
+      "type": "mobile_data_limit",
+      "vehicleNo": "WB02QR3344",
+      "timestamp": "2025-05-29T09:40:00Z",
+      "status": "unacknowledged",
+      "message": "SIM 8920-0145-9024 reached 90% of monthly data capacity (1.80 GB / 2.00 GB used; 205 MB remaining).",
+      "severity": "medium",
+      "simNumber": "8920-0145-9024",
+      "dataUsedGb": 1.8,
+      "dataLimitGb": 2.0
+    },
+    {
+      "id": "ALT-1037",
+      "type": "mobile_plan_expiration",
+      "vehicleNo": "HR26ST5566",
+      "timestamp": "2025-05-28T11:15:00Z",
+      "status": "acknowledged",
+      "message": "SIM 8920-0145-6192 mobile data plan approaching expiration on 05 Jun 2025 (renewal queued).",
+      "severity": "low",
+      "simNumber": "8920-0145-6192",
+      "planExpiryDate": "2025-06-05"
+    },
+    {
+      "id": "ALT-1038",
+      "type": "mobile_data_limit",
+      "vehicleNo": "GJ05WX9900",
+      "timestamp": "2025-05-28T08:05:00Z",
+      "status": "unacknowledged",
+      "message": "SIM 8920-0145-2287 reached 86% of monthly data quota (4.30 GB / 5.00 GB used; 717 MB remaining).",
+      "severity": "medium",
+      "simNumber": "8920-0145-2287",
+      "dataUsedGb": 4.3,
+      "dataLimitGb": 5.0
+    },
+    {
+      "id": "ALT-1039",
+      "type": "mobile_plan_expiration",
+      "vehicleNo": "AP28FF3030",
+      "timestamp": "2025-05-27T13:50:00Z",
+      "status": "unacknowledged",
+      "message": "SIM 8920-0145-7038 mobile data plan expires on 01 Jun 2025 (1 day remaining).",
+      "severity": "high",
+      "simNumber": "8920-0145-7038",
+      "planExpiryDate": "2025-06-01"
+    },
+    {
+      "id": "ALT-1040",
+      "type": "mobile_data_limit",
+      "vehicleNo": "MP09EE2020",
+      "timestamp": "2025-05-27T10:30:00Z",
+      "status": "acknowledged",
+      "message": "SIM 8920-0145-1904 reached 92% of monthly data limit (920 MB / 1.00 GB used); add-on pack applied.",
+      "severity": "medium",
+      "simNumber": "8920-0145-1904",
+      "dataUsedGb": 0.92,
+      "dataLimitGb": 1.0
+    },
+    {
+      "id": "ALT-1041",
+      "type": "mobile_plan_expiration",
+      "vehicleNo": "RJ27CC8877",
+      "timestamp": "2025-05-26T09:20:00Z",
+      "status": "acknowledged",
+      "message": "SIM 8920-0145-8450 mobile data plan expires on 04 Jun 2025; auto-renewal verified.",
+      "severity": "low",
+      "simNumber": "8920-0145-8450",
+      "planExpiryDate": "2025-06-04"
+    },
+    {
+      "id": "ALT-1042",
+      "type": "mobile_data_limit",
+      "vehicleNo": "TS07GG4040",
+      "timestamp": "2025-05-25T15:10:00Z",
+      "status": "acknowledged",
+      "message": "SIM 8920-0145-6671 reached 85% of monthly data capacity (1.70 GB / 2.00 GB used; 307 MB remaining).",
+      "severity": "low",
+      "simNumber": "8920-0145-6671",
+      "dataUsedGb": 1.7,
+      "dataLimitGb": 2.0
     }
   ],
   "abnormalAlerts": [

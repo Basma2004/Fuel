@@ -16,19 +16,7 @@ import {
   Search,
   ShieldAlert,
 } from 'lucide-react';
-import {
-  Bar,
-  BarChart as RechartsBarChart,
-  CartesianGrid,
-  Cell,
-  Pie,
-  PieChart,
-  ResponsiveContainer,
-  Tooltip as RechartsTooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
-import { ChartCard } from '@/components/charts';
+import { AreaChart } from '@/components/charts';
 import {
   Badge,
   Button,
@@ -48,15 +36,15 @@ import { useExport, type ExportColumn } from '@/hooks/useExport';
 import { useSimulatedFetch } from '@/hooks/useSimulatedFetch';
 import { formatEgp, formatNumber } from '@/lib/utils';
 import { api } from '@/services/api';
-import type { LeakIncidentRow, LeakResolutionStatus } from '@/types';
+import type { LeakIncidentRow, LeakResolutionStatus, TimeSeriesDataPoint } from '@/types';
 
 const PAGE_SIZE = 10;
 
-const SEVERITY_OPTIONS = [
-  { value: 'all', label: 'All Severities' },
-  { value: 'high', label: 'High Severity' },
-  { value: 'medium', label: 'Medium Severity' },
-  { value: 'low', label: 'Low Severity' },
+const LEAK_LEVEL_OPTIONS = [
+  { value: 'all', label: 'All Leak Levels' },
+  { value: 'high', label: 'High Leak Level' },
+  { value: 'medium', label: 'Medium Leak Level' },
+  { value: 'low', label: 'Low Leak Level' },
 ];
 
 const STATUS_OPTIONS = [
@@ -85,90 +73,15 @@ function formatIncidentTimestamp(iso: string): string {
   }
 }
 
-interface LeakVehicleChartPoint {
-  vehicleNo: string;
-  volumeLostLiters: number;
-  estimatedLossEgp: number;
-  incidents: number;
-}
-
-interface LeakBarTooltipProps {
-  active?: boolean;
-  label?: string;
-  payload?: Array<{
-    payload?: LeakVehicleChartPoint;
-  }>;
-}
-
-function LeakBarTooltip({ active, label, payload }: LeakBarTooltipProps) {
-  if (!active || !payload || payload.length === 0 || !payload[0].payload) return null;
-  const item = payload[0].payload;
-  return (
-    <div className="rounded-xl border border-line bg-white px-3.5 py-2.5 shadow-panel">
-      <p className="font-mono text-xs font-semibold text-ink">{label}</p>
-      <p className="mt-1 text-xs text-ink-muted">
-        {item.incidents} {item.incidents === 1 ? 'incident' : 'incidents'}
-      </p>
-      <div className="mt-1 space-y-0.5 text-xs">
-        <p className="font-semibold text-danger-dark">
-          {formatNumber(item.volumeLostLiters, 1)} Ltr lost
-        </p>
-        <p className="font-semibold text-ink">
-          Est. Loss: {formatEgp(item.estimatedLossEgp)}
-        </p>
-      </div>
-    </div>
-  );
-}
-
-interface DetectionSlice {
-  name: string;
-  count: number;
-  percentage: number;
-  avgConfidence: number;
-  color: string;
-}
-
-interface DetectionTooltipProps {
-  active?: boolean;
-  payload?: Array<{
-    payload?: DetectionSlice;
-  }>;
-}
-
-function DetectionPieTooltip({ active, payload }: DetectionTooltipProps) {
-  if (!active || !payload || payload.length === 0 || !payload[0].payload) return null;
-  const item = payload[0].payload;
-  return (
-    <div className="rounded-xl border border-line bg-white px-3.5 py-2.5 shadow-panel">
-      <div className="flex items-center gap-2">
-        <span
-          className="h-2.5 w-2.5 shrink-0 rounded-full"
-          style={{ backgroundColor: item.color }}
-          aria-hidden="true"
-        />
-        <span className="text-xs font-semibold text-ink">{item.name}</span>
-      </div>
-      <p className="mt-1 text-sm font-bold text-ink">
-        {item.count} incidents{' '}
-        <span className="text-xs font-medium text-ink-muted">({item.percentage.toFixed(0)}%)</span>
-      </p>
-      <p className="mt-0.5 text-[11px] text-ink-muted">
-        Avg confidence: {item.avgConfidence.toFixed(0)}%
-      </p>
-    </div>
-  );
-}
-
 const EXPORT_COLUMNS: ExportColumn<LeakIncidentRow>[] = [
-  { key: 'id', header: 'Incident ID' },
+  { key: 'id', header: 'Event ID' },
   { key: 'timestamp', header: 'Timestamp' },
   { key: 'vehicleNo', header: 'Vehicle' },
   { key: 'fleetGroup', header: 'Vehicle Group' },
   { key: 'location', header: 'Location' },
   {
     key: 'severity',
-    header: 'Severity',
+    header: 'Leak Level',
     format: (val) => String(val).toUpperCase(),
   },
   {
@@ -181,7 +94,7 @@ const EXPORT_COLUMNS: ExportColumn<LeakIncidentRow>[] = [
     header: 'Volume Lost (Ltr)',
     format: (val) => Number(val).toFixed(1),
   },
-  { key: 'estimatedLossEgp', header: 'Estimated Loss (EGP)' },
+  { key: 'estimatedLossEgp', header: 'Total Leak Cost (EGP)' },
   {
     key: 'detectionSource',
     header: 'Detection Method',
@@ -286,8 +199,8 @@ export function LeakReportView() {
 
   const kpis = useMemo(() => {
     const totalLeakedVolume = filteredRows.reduce((sum, r) => sum + r.volumeLostLiters, 0);
-    const totalIncidents = filteredRows.length;
-    const totalLossEgp = filteredRows.reduce((sum, r) => sum + r.estimatedLossEgp, 0);
+    const totalEvents = filteredRows.length;
+    const totalLeakCostEgp = filteredRows.reduce((sum, r) => sum + r.estimatedLossEgp, 0);
     const activeUnresolvedCount = filteredRows.filter(
       (r) => r.resolutionStatus !== 'resolved'
     ).length;
@@ -295,58 +208,46 @@ export function LeakReportView() {
 
     return {
       totalLeakedVolume,
-      totalIncidents,
-      totalLossEgp,
+      totalEvents,
+      totalLeakCostEgp,
       activeUnresolvedCount,
       highSeverityCount,
     };
   }, [filteredRows]);
 
-  const vehicleChartData = useMemo<LeakVehicleChartPoint[]>(() => {
-    const byVehicle = new Map<string, LeakVehicleChartPoint>();
+  const chartSeries = useMemo(() => {
+    const byDate = new Map<
+      string,
+      { date: string; volumeLostLiters: number; costEgp: number; events: number }
+    >();
     for (const row of filteredRows) {
-      const existing = byVehicle.get(row.vehicleNo) ?? {
-        vehicleNo: row.vehicleNo,
+      const existing = byDate.get(row.date) ?? {
+        date: row.date,
         volumeLostLiters: 0,
-        estimatedLossEgp: 0,
-        incidents: 0,
+        costEgp: 0,
+        events: 0,
       };
       existing.volumeLostLiters += row.volumeLostLiters;
-      existing.estimatedLossEgp += row.estimatedLossEgp;
-      existing.incidents += 1;
-      byVehicle.set(row.vehicleNo, existing);
+      existing.costEgp += row.estimatedLossEgp;
+      existing.events += 1;
+      byDate.set(row.date, existing);
     }
-    return Array.from(byVehicle.values())
-      .sort((a, b) => b.volumeLostLiters - a.volumeLostLiters)
-      .slice(0, 8);
-  }, [filteredRows]);
 
-  const detectionBreakdown = useMemo<DetectionSlice[]>(() => {
-    const mlRows = filteredRows.filter((r) => r.detectionSource === 'ml_sidecar');
-    const ruleRows = filteredRows.filter((r) => r.detectionSource === 'rule_based');
-    const total = filteredRows.length;
+    const sorted = Array.from(byDate.values()).sort((a, b) => a.date.localeCompare(b.date));
+    const volume: TimeSeriesDataPoint[] = sorted.map((d) => ({
+      date: d.date,
+      value: Number(d.volumeLostLiters.toFixed(1)),
+    }));
+    const events: TimeSeriesDataPoint[] = sorted.map((d) => ({
+      date: d.date,
+      value: d.events,
+    }));
+    const cost: TimeSeriesDataPoint[] = sorted.map((d) => ({
+      date: d.date,
+      value: Math.round(d.costEgp),
+    }));
 
-    const avgConf = (rows: LeakIncidentRow[]) =>
-      rows.length > 0
-        ? rows.reduce((sum, r) => sum + r.confidencePercent, 0) / rows.length
-        : 0;
-
-    return [
-      {
-        name: 'ML / Sidecar Detection',
-        count: mlRows.length,
-        percentage: total > 0 ? (mlRows.length / total) * 100 : 0,
-        avgConfidence: avgConf(mlRows),
-        color: '#2A7EBD',
-      },
-      {
-        name: 'Rule-Based Detection',
-        count: ruleRows.length,
-        percentage: total > 0 ? (ruleRows.length / total) * 100 : 0,
-        avgConfidence: avgConf(ruleRows),
-        color: '#C98A1B',
-      },
-    ];
+    return { volume, events, cost };
   }, [filteredRows]);
 
   const { exportCSV, exportJSON, exporting, exportedFormat } = useExport(
@@ -431,7 +332,7 @@ export function LeakReportView() {
       },
       {
         key: 'severity',
-        header: 'Severity',
+        header: 'Leak Level',
         sortable: true,
         render: (val) => {
           const sev = String(val);
@@ -577,18 +478,18 @@ export function LeakReportView() {
             <div className="rounded-card border border-line/80 bg-white p-5 shadow-card">
               <div className="flex items-start justify-between gap-3">
                 <p className="text-xs font-medium uppercase tracking-wide text-ink-muted">
-                  Total Leak Incidents
+                  Total Leak Events
                 </p>
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-warning-light text-warning-dark">
                   <AlertTriangle className="h-5 w-5" aria-hidden="true" />
                 </span>
               </div>
               <p className="mt-3 text-2xl font-bold tracking-tight text-ink">
-                {formatNumber(kpis.totalIncidents, 0)}{' '}
-                <span className="text-sm font-semibold text-ink-muted">Incidents</span>
+                {formatNumber(kpis.totalEvents, 0)}{' '}
+                <span className="text-sm font-semibold text-ink-muted">Events</span>
               </p>
               <p className="mt-2 text-xs text-ink-muted">
-                {kpis.highSeverityCount} high-severity{' '}
+                {kpis.highSeverityCount} high-level{' '}
                 {kpis.highSeverityCount === 1 ? 'event' : 'events'}
               </p>
             </div>
@@ -596,14 +497,14 @@ export function LeakReportView() {
             <div className="rounded-card border border-line/80 bg-white p-5 shadow-card">
               <div className="flex items-start justify-between gap-3">
                 <p className="text-xs font-medium uppercase tracking-wide text-ink-muted">
-                  Estimated Financial Loss
+                  Total Leak Cost
                 </p>
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-danger-light text-danger-dark">
                   <Banknote className="h-5 w-5" aria-hidden="true" />
                 </span>
               </div>
               <p className="mt-3 text-2xl font-bold tracking-tight text-ink">
-                {formatEgp(kpis.totalLossEgp)}
+                {formatEgp(kpis.totalLeakCostEgp)}
               </p>
               <p className="mt-2 text-xs text-ink-muted">
                 Calculated at current EGP diesel benchmark
@@ -657,11 +558,11 @@ export function LeakReportView() {
               />
 
               <Select
-                aria-label="Filter by severity"
+                aria-label="Filter by leak level"
                 value={selectedSeverity}
                 onChange={(e) => setSelectedSeverity(e.target.value)}
-                options={SEVERITY_OPTIONS}
-                wrapperClassName="w-full sm:w-40"
+                options={LEAK_LEVEL_OPTIONS}
+                wrapperClassName="w-full sm:w-44"
               />
 
               <Select
@@ -745,116 +646,35 @@ export function LeakReportView() {
             </div>
           </section>
 
-          {/* Visual Charts Row: Leaked Volume by Vehicle + Detection Source Split */}
+          {/* Leak Trend Figures */}
           <section
-            aria-label="Leak analytics charts"
+            aria-label="Total estimated leaked volume, total leak events, and total leak cost figures"
             className="grid grid-cols-1 gap-6 xl:grid-cols-3"
           >
-            <ChartCard
-              title="Leaked Fuel Volume by Vehicle (Liters)"
-              subtitle="Vehicles with highest cumulative suspected fuel loss"
-              className="xl:col-span-2"
-              ariaLabel="Leaked fuel volume by vehicle chart"
-            >
-              <ResponsiveContainer width="100%" height={280}>
-                <RechartsBarChart
-                  data={vehicleChartData}
-                  margin={{ top: 10, right: 16, left: 0, bottom: 4 }}
-                >
-                  <CartesianGrid strokeDasharray="3 3" stroke="#DDE3EA" vertical={false} />
-                  <XAxis
-                    dataKey="vehicleNo"
-                    tick={{ fontSize: 11, fill: '#4A5872' }}
-                    tickLine={false}
-                    axisLine={{ stroke: '#DDE3EA' }}
-                  />
-                  <YAxis
-                    tick={{ fontSize: 11, fill: '#4A5872' }}
-                    tickLine={false}
-                    axisLine={false}
-                    width={48}
-                    tickFormatter={(val: number) => `${val}L`}
-                  />
-                  <RechartsTooltip
-                    content={<LeakBarTooltip />}
-                    cursor={{ fill: '#EEF2F6', opacity: 0.6 }}
-                  />
-                  <Bar
-                    dataKey="volumeLostLiters"
-                    name="Volume Lost (Ltr)"
-                    fill="#C2413A"
-                    radius={[6, 6, 0, 0]}
-                    maxBarSize={36}
-                  />
-                </RechartsBarChart>
-              </ResponsiveContainer>
-            </ChartCard>
-
-            <ChartCard
-              title="Detection Method Breakdown"
-              subtitle="ML / Sidecar anomaly model vs. Rule-Based threshold alerts"
-              ariaLabel="Leak detection method breakdown"
-            >
-              <div className="flex flex-col gap-3">
-                <div className="relative h-[195px] w-full">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie
-                        data={detectionBreakdown}
-                        dataKey="count"
-                        nameKey="name"
-                        cx="50%"
-                        cy="50%"
-                        innerRadius="60%"
-                        outerRadius="86%"
-                        paddingAngle={3}
-                        stroke="none"
-                      >
-                        {detectionBreakdown.map((entry) => (
-                          <Cell key={entry.name} fill={entry.color} />
-                        ))}
-                      </Pie>
-                      <RechartsTooltip content={<DetectionPieTooltip />} />
-                    </PieChart>
-                  </ResponsiveContainer>
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center"
-                  >
-                    <span className="text-xl font-bold leading-tight text-ink">
-                      {kpis.totalIncidents}
-                    </span>
-                    <span className="mt-0.5 text-[11px] font-medium text-ink-muted">
-                      Incidents
-                    </span>
-                  </div>
-                </div>
-
-                <ul className="space-y-2 border-t border-line/70 pt-3">
-                  {detectionBreakdown.map((item) => (
-                    <li
-                      key={item.name}
-                      className="flex items-center justify-between gap-2 text-xs"
-                    >
-                      <span className="flex min-w-0 items-center gap-2 text-ink">
-                        <span
-                          className="h-2.5 w-2.5 shrink-0 rounded-full"
-                          style={{ backgroundColor: item.color }}
-                          aria-hidden="true"
-                        />
-                        <span className="truncate font-medium">{item.name}</span>
-                      </span>
-                      <span className="shrink-0 font-semibold text-ink">
-                        {item.count}{' '}
-                        <span className="font-normal text-ink-muted">
-                          ({item.percentage.toFixed(0)}%)
-                        </span>
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </ChartCard>
+            <AreaChart
+              title="Total Estimated Leaked Volume"
+              subtitle="Daily unexplained fuel volume lost (Liters)"
+              data={chartSeries.volume}
+              color="#C2413A"
+              valueType="liters"
+              showTimeframeToggle={false}
+            />
+            <AreaChart
+              title="Total Leak Events"
+              subtitle="Daily count of detected fuel leak events"
+              data={chartSeries.events}
+              color="#C98A1B"
+              valueType="count"
+              showTimeframeToggle={false}
+            />
+            <AreaChart
+              title="Total Leak Cost"
+              subtitle="Daily estimated financial loss from leaks (EGP)"
+              data={chartSeries.cost}
+              color="#283A88"
+              valueType="egp"
+              showTimeframeToggle={false}
+            />
           </section>
 
           {/* Leak Incident Log Table */}

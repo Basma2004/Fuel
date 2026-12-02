@@ -6,28 +6,19 @@ import {
   ArrowRight,
   Banknote,
   Check,
+  CheckCircle2,
+  Clock,
   Download,
   Droplets,
   FileJson,
   Fuel,
-  Gauge,
   MapPin,
   Receipt,
   RotateCcw,
   Search,
+  ShieldAlert,
 } from 'lucide-react';
-import {
-  Bar,
-  CartesianGrid,
-  ComposedChart,
-  Legend,
-  Line,
-  ResponsiveContainer,
-  Tooltip as RechartsTooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
-import { ChartCard } from '@/components/charts';
+import { AreaChart } from '@/components/charts';
 import {
   Badge,
   Button,
@@ -45,7 +36,7 @@ import { useExport, type ExportColumn } from '@/hooks/useExport';
 import { useSimulatedFetch } from '@/hooks/useSimulatedFetch';
 import { formatEgp, formatNumber } from '@/lib/utils';
 import { api } from '@/services/api';
-import type { RefuelEventRow } from '@/types';
+import type { RefuelEventRow, RefuelResolutionStatus, TimeSeriesDataPoint } from '@/types';
 
 const PAGE_SIZE = 10;
 
@@ -65,57 +56,6 @@ function formatEventTimestamp(iso: string): string {
   } catch {
     return iso;
   }
-}
-
-function formatShortDate(isoDate: string): string {
-  try {
-    const parsed = parseISO(isoDate);
-    if (!isValid(parsed)) return isoDate;
-    return format(parsed, 'MMM d');
-  } catch {
-    return isoDate;
-  }
-}
-
-interface RefuelChartTooltipProps {
-  active?: boolean;
-  label?: string;
-  payload?: Array<{
-    dataKey?: string;
-    value?: number;
-    payload?: { events?: number };
-  }>;
-}
-
-function RefuelChartTooltip({ active, label, payload }: RefuelChartTooltipProps) {
-  if (!active || !payload || payload.length === 0) return null;
-  const volume = Number(payload.find((p) => p.dataKey === 'volumeLiters')?.value ?? 0);
-  const spend = Number(payload.find((p) => p.dataKey === 'spendEgp')?.value ?? 0);
-  const events = payload[0]?.payload?.events ?? 0;
-
-  return (
-    <div className="rounded-xl border border-line bg-white px-3.5 py-2.5 shadow-panel">
-      <p className="text-xs font-semibold text-ink">
-        {label} ({events} {events === 1 ? 'refuel' : 'refuels'})
-      </p>
-      <div className="mt-1.5 space-y-1">
-        <div className="flex items-center justify-between gap-4 text-xs">
-          <span className="flex items-center gap-1.5 text-ink-muted">
-            <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-ocean" aria-hidden="true" />
-            Volume Added
-          </span>
-          <span className="font-semibold text-ink">{formatNumber(volume, 1)} Ltr</span>
-        </div>
-        <div className="flex items-center justify-between gap-4 text-xs">
-          <span className="flex items-center gap-1.5 text-ink-muted">
-            <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-warn" aria-hidden="true" />
-            Refuel Spend
-          </span>
-          <span className="font-semibold text-ink">{formatEgp(spend)}</span>
-        </div>
-      </div>
-    </div>
-  );
 }
 
 const EXPORT_COLUMNS: ExportColumn<RefuelEventRow>[] = [
@@ -147,6 +87,11 @@ const EXPORT_COLUMNS: ExportColumn<RefuelEventRow>[] = [
     format: (val, row) => `${val}% (${row.tankAfterLiters}L)`,
   },
   { key: 'receiptRef', header: 'Receipt Ref' },
+  {
+    key: 'resolutionStatus',
+    header: 'Status',
+    format: (val) => String(val).charAt(0).toUpperCase() + String(val).slice(1),
+  },
 ];
 
 export function RefuelReportView() {
@@ -205,39 +150,55 @@ export function RefuelReportView() {
 
   const kpis = useMemo(() => {
     const totalVolume = filteredRows.reduce((sum, r) => sum + r.volumeAddedLiters, 0);
-    const totalCount = filteredRows.length;
-    const totalSpendEgp = filteredRows.reduce((sum, r) => sum + r.totalCostEgp, 0);
-    const avgVolume = totalCount > 0 ? totalVolume / totalCount : 0;
-    const avgUnitPrice = totalVolume > 0 ? totalSpendEgp / totalVolume : 0;
+    const totalEvents = filteredRows.length;
+    const totalCostEgp = filteredRows.reduce((sum, r) => sum + r.totalCostEgp, 0);
+    const avgUnitPrice = totalVolume > 0 ? totalCostEgp / totalVolume : 0;
+    const activeUnresolvedCount = filteredRows.filter(
+      (r) => r.resolutionStatus !== 'resolved'
+    ).length;
 
     return {
       totalVolume,
-      totalCount,
-      totalSpendEgp,
-      avgVolume,
+      totalEvents,
+      totalCostEgp,
       avgUnitPrice,
+      activeUnresolvedCount,
     };
   }, [filteredRows]);
 
-  const dailyChartData = useMemo(() => {
+  const chartSeries = useMemo(() => {
     const byDate = new Map<
       string,
-      { date: string; label: string; volumeLiters: number; spendEgp: number; events: number }
+      { date: string; volumeLiters: number; costEgp: number; events: number }
     >();
     for (const row of filteredRows) {
       const existing = byDate.get(row.date) ?? {
         date: row.date,
-        label: formatShortDate(row.date),
         volumeLiters: 0,
-        spendEgp: 0,
+        costEgp: 0,
         events: 0,
       };
       existing.volumeLiters += row.volumeAddedLiters;
-      existing.spendEgp += row.totalCostEgp;
+      existing.costEgp += row.totalCostEgp;
       existing.events += 1;
       byDate.set(row.date, existing);
     }
-    return Array.from(byDate.values()).sort((a, b) => a.date.localeCompare(b.date));
+
+    const sorted = Array.from(byDate.values()).sort((a, b) => a.date.localeCompare(b.date));
+    const volume: TimeSeriesDataPoint[] = sorted.map((d) => ({
+      date: d.date,
+      value: Number(d.volumeLiters.toFixed(1)),
+    }));
+    const events: TimeSeriesDataPoint[] = sorted.map((d) => ({
+      date: d.date,
+      value: d.events,
+    }));
+    const cost: TimeSeriesDataPoint[] = sorted.map((d) => ({
+      date: d.date,
+      value: Math.round(d.costEgp),
+    }));
+
+    return { volume, events, cost };
   }, [filteredRows]);
 
   const { exportCSV, exportJSON, exporting, exportedFormat } = useExport(
@@ -370,6 +331,33 @@ export function RefuelReportView() {
           </Badge>
         ),
       },
+      {
+        key: 'resolutionStatus',
+        header: 'Status',
+        sortable: true,
+        render: (val) => {
+          const status = val as RefuelResolutionStatus;
+          if (status === 'resolved') {
+            return (
+              <Badge variant="success" size="sm" icon={<CheckCircle2 className="h-3 w-3" />}>
+                Resolved
+              </Badge>
+            );
+          }
+          if (status === 'investigating') {
+            return (
+              <Badge variant="warning" size="sm" icon={<Clock className="h-3 w-3" />}>
+                Investigating
+              </Badge>
+            );
+          }
+          return (
+            <Badge variant="danger" size="sm" dot pulse>
+              Unresolved
+            </Badge>
+          );
+        },
+      },
     ],
     []
   );
@@ -380,7 +368,7 @@ export function RefuelReportView() {
       <div>
         <h2 className="text-xl font-bold text-ink">Refuel Report</h2>
         <p className="mt-1 text-sm text-ink-muted">
-          Track verified refueling events, station locations, volume added, EGP fuel spend, and
+          Track verified refueling events, station locations, volume added, EGP refuel cost, and
           tank level jumps before vs. after each fill-up.
         </p>
       </div>
@@ -429,14 +417,14 @@ export function RefuelReportView() {
             <div className="rounded-card border border-line/80 bg-white p-5 shadow-card">
               <div className="flex items-start justify-between gap-3">
                 <p className="text-xs font-medium uppercase tracking-wide text-ink-muted">
-                  Total Refuel Count
+                  Total Refuel Events
                 </p>
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#ECEFFA] text-royal">
                   <Droplets className="h-5 w-5" aria-hidden="true" />
                 </span>
               </div>
               <p className="mt-3 text-2xl font-bold tracking-tight text-ink">
-                {formatNumber(kpis.totalCount, 0)}{' '}
+                {formatNumber(kpis.totalEvents, 0)}{' '}
                 <span className="text-sm font-semibold text-ink-muted">Events</span>
               </p>
               <p className="mt-2 text-xs text-ink-muted">
@@ -447,14 +435,14 @@ export function RefuelReportView() {
             <div className="rounded-card border border-line/80 bg-white p-5 shadow-card">
               <div className="flex items-start justify-between gap-3">
                 <p className="text-xs font-medium uppercase tracking-wide text-ink-muted">
-                  Total Refuel Spend
+                  Total Refuel Cost
                 </p>
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-success-light text-success-dark">
                   <Banknote className="h-5 w-5" aria-hidden="true" />
                 </span>
               </div>
               <p className="mt-3 text-2xl font-bold tracking-tight text-ink">
-                {formatEgp(kpis.totalSpendEgp)}
+                {formatEgp(kpis.totalCostEgp)}
               </p>
               <p className="mt-2 text-xs text-ink-muted">
                 Avg unit price: EGP {kpis.avgUnitPrice.toFixed(2)}/L
@@ -464,17 +452,33 @@ export function RefuelReportView() {
             <div className="rounded-card border border-line/80 bg-white p-5 shadow-card">
               <div className="flex items-start justify-between gap-3">
                 <p className="text-xs font-medium uppercase tracking-wide text-ink-muted">
-                  Avg Volume per Refuel
+                  Active / Unresolved Refuels
                 </p>
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E6F4F5] text-turquoise-deep">
-                  <Gauge className="h-5 w-5" aria-hidden="true" />
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#ECEFFA] text-royal">
+                  <ShieldAlert className="h-5 w-5" aria-hidden="true" />
                 </span>
               </div>
-              <p className="mt-3 text-2xl font-bold tracking-tight text-ink">
-                {formatNumber(kpis.avgVolume, 1)} Ltr
-              </p>
+              <div className="mt-3 flex items-center gap-2.5">
+                <p
+                  className={
+                    kpis.activeUnresolvedCount > 0
+                      ? 'text-2xl font-bold tracking-tight text-danger-dark'
+                      : 'text-2xl font-bold tracking-tight text-success-dark'
+                  }
+                >
+                  {formatNumber(kpis.activeUnresolvedCount, 0)}
+                </p>
+                <Badge
+                  variant={kpis.activeUnresolvedCount > 0 ? 'danger' : 'success'}
+                  size="sm"
+                  dot
+                  pulse={kpis.activeUnresolvedCount > 0}
+                >
+                  {kpis.activeUnresolvedCount > 0 ? 'Action Required' : 'All Resolved'}
+                </Badge>
+              </div>
               <p className="mt-2 text-xs text-ink-muted">
-                Mean liters added per refueling stop
+                Includes open unresolved &amp; investigating refuels
               </p>
             </div>
           </section>
@@ -564,73 +568,36 @@ export function RefuelReportView() {
             </div>
           </section>
 
-          {/* Refuel Volume & Spend Chart */}
-          <ChartCard
-            title="Refueling Volume & Spend Over Time"
-            subtitle="Daily fuel volume added (Liters) compared with total refueling spend (EGP)"
-            ariaLabel="Refueling volume and spend over time"
+          {/* Refuel Trend Figures */}
+          <section
+            aria-label="Total refueled volume, total refuel events, and total refuel cost figures"
+            className="grid grid-cols-1 gap-6 xl:grid-cols-3"
           >
-            <ResponsiveContainer width="100%" height={280}>
-              <ComposedChart
-                data={dailyChartData}
-                margin={{ top: 10, right: 12, left: 4, bottom: 4 }}
-              >
-                <CartesianGrid strokeDasharray="3 3" stroke="#DDE3EA" vertical={false} />
-                <XAxis
-                  dataKey="label"
-                  tick={{ fontSize: 11, fill: '#4A5872' }}
-                  tickLine={false}
-                  axisLine={{ stroke: '#DDE3EA' }}
-                />
-                <YAxis
-                  yAxisId="left"
-                  tick={{ fontSize: 11, fill: '#4A5872' }}
-                  tickLine={false}
-                  axisLine={false}
-                  width={54}
-                  tickFormatter={(val: number) => `${val} L`}
-                />
-                <YAxis
-                  yAxisId="right"
-                  orientation="right"
-                  tick={{ fontSize: 11, fill: '#4A5872' }}
-                  tickLine={false}
-                  axisLine={false}
-                  width={68}
-                  tickFormatter={(val: number) =>
-                    val >= 1000 ? `EGP ${(val / 1000).toFixed(1)}k` : `EGP ${val}`
-                  }
-                />
-                <RechartsTooltip
-                  content={<RefuelChartTooltip />}
-                  cursor={{ fill: '#EEF2F6', opacity: 0.6 }}
-                />
-                <Legend
-                  wrapperStyle={{ fontSize: '12px', paddingTop: '10px' }}
-                  iconType="circle"
-                  iconSize={8}
-                />
-                <Bar
-                  yAxisId="left"
-                  dataKey="volumeLiters"
-                  name="Volume Added (Ltr)"
-                  fill="#2A7EBD"
-                  radius={[6, 6, 0, 0]}
-                  maxBarSize={30}
-                />
-                <Line
-                  yAxisId="right"
-                  type="monotone"
-                  dataKey="spendEgp"
-                  name="Refuel Spend (EGP)"
-                  stroke="#C98A1B"
-                  strokeWidth={2.5}
-                  dot={{ r: 3.5, fill: '#C98A1B', strokeWidth: 1.5, stroke: '#FFFFFF' }}
-                  activeDot={{ r: 5.5, fill: '#C98A1B', strokeWidth: 2, stroke: '#FFFFFF' }}
-                />
-              </ComposedChart>
-            </ResponsiveContainer>
-          </ChartCard>
+            <AreaChart
+              title="Total Refueled Volume"
+              subtitle="Daily verified fuel volume added (Liters)"
+              data={chartSeries.volume}
+              color="#2A7EBD"
+              valueType="liters"
+              showTimeframeToggle={false}
+            />
+            <AreaChart
+              title="Total Refuel Events"
+              subtitle="Daily count of recorded refueling stops"
+              data={chartSeries.events}
+              color="#283A88"
+              valueType="count"
+              showTimeframeToggle={false}
+            />
+            <AreaChart
+              title="Total Refuel Cost"
+              subtitle="Daily total refueling cost (EGP)"
+              data={chartSeries.cost}
+              color="#1E6A4C"
+              valueType="egp"
+              showTimeframeToggle={false}
+            />
+          </section>
 
           {/* Refuel Events Log Table */}
           <Card

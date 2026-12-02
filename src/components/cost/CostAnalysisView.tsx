@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useId, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Banknote,
@@ -9,28 +9,12 @@ import {
   Gauge,
   PiggyBank,
   RotateCcw,
-  Scale,
   Search,
+  Timer,
   TrendingDown,
   TrendingUp,
 } from 'lucide-react';
-import {
-  Area,
-  Bar,
-  BarChart as RechartsBarChart,
-  CartesianGrid,
-  Cell,
-  ComposedChart,
-  Legend,
-  Line,
-  Pie,
-  PieChart,
-  ResponsiveContainer,
-  Tooltip as RechartsTooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
-import { ChartCard } from '@/components/charts';
+import { AreaChart } from '@/components/charts';
 import {
   Badge,
   Button,
@@ -46,9 +30,9 @@ import {
 } from '@/components/ui';
 import { useExport, type ExportColumn } from '@/hooks/useExport';
 import { useSimulatedFetch } from '@/hooks/useSimulatedFetch';
-import { cn, formatEgp, formatNumber, formatPercent } from '@/lib/utils';
+import { cn, formatEgp, formatNumber } from '@/lib/utils';
 import { api } from '@/services/api';
-import type { VehicleCostEfficiencyRow } from '@/types';
+import type { TimeSeriesDataPoint, VehicleCostEfficiencyRow } from '@/types';
 
 const PAGE_SIZE = 10;
 
@@ -68,23 +52,6 @@ const VEHICLE_GROUP_OPTIONS = [
   { value: 'Group B', label: 'Group B' },
 ];
 
-const GROUP_COLORS: Record<string, string> = {
-  'Heavy Vehicles': '#14213D',
-  'Group A': '#2A7EBD',
-  'Group B': '#48B0B8',
-  'Light Vehicles': '#7FC4A5',
-};
-
-const BREAKDOWN_TABS = [
-  { key: 'group', label: 'By Group' },
-  { key: 'vehicle', label: 'By Vehicle' },
-];
-
-const SPEND_DISTANCE_TABS = [
-  { key: 'monthly', label: 'Monthly' },
-  { key: 'vehicle', label: 'By Vehicle' },
-];
-
 function getPeriodMonthRange(period: string): { start: number; end: number; scale: number } {
   switch (period) {
     case 'h1':
@@ -100,194 +67,20 @@ function getPeriodMonthRange(period: string): { start: number; end: number; scal
   }
 }
 
-function formatCompactEgpTick(value: number): string {
-  if (value >= 1000000) return `${(value / 1000000).toFixed(1)}M`;
-  if (value >= 1000) return `${Math.round(value / 1000)}k`;
-  return String(Math.round(value));
-}
-
-function formatCompactKmTick(value: number): string {
-  if (value >= 1000) return `${Math.round(value / 1000)}k km`;
-  return `${Math.round(value)} km`;
-}
-
-interface TrendTooltipProps {
-  active?: boolean;
-  label?: string;
-  payload?: Array<{
-    dataKey?: string;
-    value?: number;
-    color?: string;
-    name?: string;
-  }>;
-}
-
-function MonthlyCostTrendTooltip({ active, label, payload }: TrendTooltipProps) {
-  if (!active || !payload || payload.length === 0) return null;
-
-  const actualEntry = payload.find((p) => p.dataKey === 'actualSpendEgp');
-  const plannedEntry = payload.find((p) => p.dataKey === 'plannedBudgetEgp');
-  const actual = Number(actualEntry?.value ?? 0);
-  const planned = Number(plannedEntry?.value ?? 0);
-  const variance = actual - planned;
-  const variancePct = planned > 0 ? (variance / planned) * 100 : 0;
-
-  return (
-    <div className="rounded-xl border border-line bg-white px-3.5 py-2.5 shadow-panel">
-      <p className="text-xs font-semibold text-ink">{label} 2025</p>
-      <div className="mt-1.5 space-y-1">
-        <div className="flex items-center justify-between gap-4 text-xs">
-          <span className="flex items-center gap-1.5 text-ink-muted">
-            <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-ocean" aria-hidden="true" />
-            Actual Spend
-          </span>
-          <span className="font-semibold text-ink">{formatEgp(actual)}</span>
-        </div>
-        <div className="flex items-center justify-between gap-4 text-xs">
-          <span className="flex items-center gap-1.5 text-ink-muted">
-            <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-warn" aria-hidden="true" />
-            Planned Budget
-          </span>
-          <span className="font-semibold text-ink">{formatEgp(planned)}</span>
-        </div>
-        <div className="mt-1 flex items-center justify-between gap-4 border-t border-line/70 pt-1 text-xs">
-          <span className="text-ink-muted">Variance</span>
-          <span
-            className={cn(
-              'font-semibold',
-              variance > 0 ? 'text-danger-dark' : 'text-success-dark'
-            )}
-          >
-            {variance > 0 ? '+' : ''}
-            {formatEgp(variance)} ({formatPercent(variancePct)})
-          </span>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-interface SpendDistanceTooltipProps {
-  active?: boolean;
-  label?: string;
-  payload?: Array<{
-    dataKey?: string;
-    value?: number;
-    color?: string;
-    name?: string;
-  }>;
-}
-
-function SpendDistanceTooltip({ active, label, payload }: SpendDistanceTooltipProps) {
-  if (!active || !payload || payload.length === 0) return null;
-
-  const spend = Number(payload.find((p) => p.dataKey === 'spendEgp')?.value ?? 0);
-  const distance = Number(payload.find((p) => p.dataKey === 'distanceKm')?.value ?? 0);
-  const costPerKm = distance > 0 ? spend / distance : 0;
-
-  return (
-    <div className="rounded-xl border border-line bg-white px-3.5 py-2.5 shadow-panel">
-      <p className="text-xs font-semibold text-ink">{label}</p>
-      <div className="mt-1.5 space-y-1">
-        <div className="flex items-center justify-between gap-4 text-xs">
-          <span className="flex items-center gap-1.5 text-ink-muted">
-            <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-ocean" aria-hidden="true" />
-            Fuel Spend
-          </span>
-          <span className="font-semibold text-ink">{formatEgp(spend)}</span>
-        </div>
-        <div className="flex items-center justify-between gap-4 text-xs">
-          <span className="flex items-center gap-1.5 text-ink-muted">
-            <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-turquoise-deep" aria-hidden="true" />
-            Distance Traveled
-          </span>
-          <span className="font-semibold text-ink">{formatNumber(distance, 0)} km</span>
-        </div>
-        <div className="mt-1 flex items-center justify-between gap-4 border-t border-line/70 pt-1 text-xs">
-          <span className="text-ink-muted">Cost / km</span>
-          <span className="font-semibold text-ocean-strong">
-            EGP {costPerKm.toFixed(2)}/km
-          </span>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-interface BreakdownPieItem {
-  name: string;
-  costEgp: number;
-  percentage: number;
-  color: string;
-  vehicleCount: number;
-}
-
-interface BreakdownTooltipProps {
-  active?: boolean;
-  payload?: Array<{
-    payload?: BreakdownPieItem;
-  }>;
-}
-
-function BreakdownPieTooltip({ active, payload }: BreakdownTooltipProps) {
-  if (!active || !payload || payload.length === 0 || !payload[0].payload) return null;
-  const item = payload[0].payload;
-  return (
-    <div className="rounded-xl border border-line bg-white px-3.5 py-2.5 shadow-panel">
-      <div className="flex items-center gap-2">
-        <span
-          className="h-2.5 w-2.5 shrink-0 rounded-full"
-          style={{ backgroundColor: item.color }}
-          aria-hidden="true"
-        />
-        <span className="text-xs font-semibold text-ink">{item.name}</span>
-      </div>
-      <p className="mt-1 text-sm font-bold text-ink">
-        {formatEgp(item.costEgp)}{' '}
-        <span className="text-xs font-medium text-ink-muted">({item.percentage.toFixed(1)}%)</span>
-      </p>
-      <p className="mt-0.5 text-[11px] text-ink-muted">{item.vehicleCount} vehicles</p>
-    </div>
-  );
-}
-
-interface VehicleBarTooltipProps {
-  active?: boolean;
-  label?: string;
-  payload?: Array<{
-    value?: number;
-    payload?: { fleetGroup?: string; costPerKmEgp?: number };
-  }>;
-}
-
-function VehicleBarTooltip({ active, label, payload }: VehicleBarTooltipProps) {
-  if (!active || !payload || payload.length === 0) return null;
-  const val = Number(payload[0].value ?? 0);
-  const meta = payload[0].payload;
-  return (
-    <div className="rounded-xl border border-line bg-white px-3.5 py-2.5 shadow-panel">
-      <p className="font-mono text-xs font-semibold text-ink">{label}</p>
-      {meta?.fleetGroup ? (
-        <p className="text-[11px] text-ink-muted">{meta.fleetGroup}</p>
-      ) : null}
-      <p className="mt-1 text-sm font-bold text-ocean-strong">{formatEgp(val)}</p>
-      {meta?.costPerKmEgp !== undefined ? (
-        <p className="text-[11px] text-ink-muted">
-          EGP {meta.costPerKmEgp.toFixed(2)}/km
-        </p>
-      ) : null}
-    </div>
-  );
-}
-
 const EXPORT_COLUMNS: ExportColumn<VehicleCostEfficiencyRow>[] = [
   { key: 'vehicleNo', header: 'Vehicle' },
   { key: 'fleetGroup', header: 'Vehicle Group' },
   { key: 'distanceKm', header: 'Distance (km)' },
+  { key: 'operatingHours', header: 'Operating Hours (hrs)' },
   { key: 'totalFuelCostEgp', header: 'Total Fuel Cost (EGP)' },
   {
     key: 'costPerKmEgp',
     header: 'Cost per km (EGP/km)',
+    format: (val) => Number(val).toFixed(2),
+  },
+  {
+    key: 'costPerOperatingHourEgp',
+    header: 'Cost per Operating Hour (EGP/hr)',
     format: (val) => Number(val).toFixed(2),
   },
   { key: 'idleHours', header: 'Idle Hours' },
@@ -300,13 +93,8 @@ export function CostAnalysisView() {
   const [selectedPeriod, setSelectedPeriod] = useState('full_year');
   const [selectedGroup, setSelectedGroup] = useState('all');
   const [selectedVehicle, setSelectedVehicle] = useState('all');
-  const [breakdownMode, setBreakdownMode] = useState<'group' | 'vehicle'>('group');
-  const [spendDistanceMode, setSpendDistanceMode] = useState<'monthly' | 'vehicle'>('monthly');
   const [searchQuery, setSearchQuery] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
-
-  const rawGradientId = useId();
-  const spendAreaGradientId = `cost-spend-grad-${rawGradientId.replace(/:/g, '')}`;
 
   const { data, loading, error, refetch } = useSimulatedFetch(() => api.getCostAnalysis(), []);
 
@@ -316,19 +104,28 @@ export function CostAnalysisView() {
   const periodScaledVehicles = useMemo<VehicleCostEfficiencyRow[]>(() => {
     if (!data) return [];
     const scale = periodMeta.scale;
-    return data.vehicles.map((v) => ({
-      ...v,
-      distanceKm: Math.round(v.distanceKm * scale),
-      fuelConsumedLiters: Number((v.fuelConsumedLiters * scale).toFixed(1)),
-      totalFuelCostEgp: Math.round(v.totalFuelCostEgp * scale),
-      plannedBudgetEgp: Math.round(v.plannedBudgetEgp * scale),
-      idleHours: Number((v.idleHours * scale).toFixed(1)),
-      idleFuelLiters: Number((v.idleFuelLiters * scale).toFixed(1)),
-      idleWasteCostEgp: Math.round(v.idleWasteCostEgp * scale),
-      leakedLiters: Number((v.leakedLiters * scale).toFixed(1)),
-      leakLossCostEgp: Math.round(v.leakLossCostEgp * scale),
-      potentialSavingsEgp: Math.round(v.potentialSavingsEgp * scale),
-    }));
+    return data.vehicles.map((v) => {
+      const distanceKm = Math.round(v.distanceKm * scale);
+      const operatingHours = Math.max(1, Math.round(v.operatingHours * scale));
+      const totalFuelCostEgp = Math.round(v.totalFuelCostEgp * scale);
+      return {
+        ...v,
+        distanceKm,
+        operatingHours,
+        fuelConsumedLiters: Number((v.fuelConsumedLiters * scale).toFixed(1)),
+        totalFuelCostEgp,
+        plannedBudgetEgp: Math.round(v.plannedBudgetEgp * scale),
+        costPerKmEgp: distanceKm > 0 ? Number((totalFuelCostEgp / distanceKm).toFixed(2)) : 0,
+        costPerOperatingHourEgp:
+          operatingHours > 0 ? Number((totalFuelCostEgp / operatingHours).toFixed(2)) : 0,
+        idleHours: Number((v.idleHours * scale).toFixed(1)),
+        idleFuelLiters: Number((v.idleFuelLiters * scale).toFixed(1)),
+        idleWasteCostEgp: Math.round(v.idleWasteCostEgp * scale),
+        leakedLiters: Number((v.leakedLiters * scale).toFixed(1)),
+        leakLossCostEgp: Math.round(v.leakLossCostEgp * scale),
+        potentialSavingsEgp: Math.round(v.potentialSavingsEgp * scale),
+      };
+    });
   }, [data, periodMeta.scale]);
 
   const vehicleOptions = useMemo(() => {
@@ -393,25 +190,93 @@ export function CostAnalysisView() {
     return totalAll > 0 ? totalScoped / totalAll : 0;
   }, [data, periodScaledVehicles, scopedVehicles, selectedGroup, selectedVehicle]);
 
-  // ---- Monthly Cost Trend Chart Data ----
-  const monthlyTrendData = useMemo(() => {
-    if (!data) return [];
-    return data.monthlyTrends
-      .filter((m) => m.monthIndex >= periodMeta.start && m.monthIndex <= periodMeta.end)
-      .map((m) => ({
-        month: m.month,
-        actualSpendEgp: Math.round(m.actualSpendEgp * fleetCostShare),
-        plannedBudgetEgp: Math.round(m.plannedBudgetEgp * fleetCostShare),
-        distanceKm: Math.round(m.distanceKm * fleetDistanceShare),
-        leakLossEgp: Math.round(m.leakLossEgp * fleetCostShare),
-      }));
-  }, [data, periodMeta.start, periodMeta.end, fleetCostShare, fleetDistanceShare]);
+  const fleetHoursShare = useMemo(() => {
+    if (!data || periodScaledVehicles.length === 0) return 1;
+    if (selectedGroup === 'all' && selectedVehicle === 'all') return 1;
+    const totalAll = periodScaledVehicles.reduce((sum, v) => sum + v.operatingHours, 0);
+    const totalScoped = scopedVehicles.reduce((sum, v) => sum + v.operatingHours, 0);
+    return totalAll > 0 ? totalScoped / totalAll : 0;
+  }, [data, periodScaledVehicles, scopedVehicles, selectedGroup, selectedVehicle]);
+
+  const fleetLeakShare = useMemo(() => {
+    if (!data || periodScaledVehicles.length === 0) return 1;
+    if (selectedGroup === 'all' && selectedVehicle === 'all') return 1;
+    const totalAll = periodScaledVehicles.reduce((sum, v) => sum + v.leakLossCostEgp, 0);
+    const totalScoped = scopedVehicles.reduce((sum, v) => sum + v.leakLossCostEgp, 0);
+    return totalAll > 0 ? totalScoped / totalAll : 0;
+  }, [data, periodScaledVehicles, scopedVehicles, selectedGroup, selectedVehicle]);
+
+  // ---- Four Trend Figures Data ----
+  const costTrendSeries = useMemo(() => {
+    if (!data) {
+      return {
+        totalFuelCost: [] as TimeSeriesDataPoint[],
+        costPerKm: [] as TimeSeriesDataPoint[],
+        leakLoss: [] as TimeSeriesDataPoint[],
+        costPerOperatingHour: [] as TimeSeriesDataPoint[],
+      };
+    }
+
+    const filteredMonths = data.monthlyTrends.filter(
+      (m) => m.monthIndex >= periodMeta.start && m.monthIndex <= periodMeta.end
+    );
+
+    const points =
+      filteredMonths.length === 1
+        ? [
+            { factor: 0.24, rateOffset: 0.98, leakFactor: 0.22, label: `${filteredMonths[0].month} W1` },
+            { factor: 0.26, rateOffset: 1.01, leakFactor: 0.30, label: `${filteredMonths[0].month} W2` },
+            { factor: 0.25, rateOffset: 0.99, leakFactor: 0.20, label: `${filteredMonths[0].month} W3` },
+            { factor: 0.25, rateOffset: 1.02, leakFactor: 0.28, label: `${filteredMonths[0].month} W4` },
+          ].map((w) => {
+            const m = filteredMonths[0];
+            const costEgp = Math.round(m.actualSpendEgp * fleetCostShare * w.factor);
+            const distKm = Math.round(m.distanceKm * fleetDistanceShare * w.factor / w.rateOffset);
+            const opHours = Math.round(m.operatingHours * fleetHoursShare * w.factor / w.rateOffset);
+            const leakEgp = Math.round(m.leakLossEgp * fleetLeakShare * w.leakFactor);
+            return {
+              label: w.label,
+              costEgp,
+              costPerKm: distKm > 0 ? Number((costEgp / distKm).toFixed(2)) : 0,
+              leakEgp,
+              costPerHr: opHours > 0 ? Number((costEgp / opHours).toFixed(2)) : 0,
+            };
+          })
+        : filteredMonths.map((m) => {
+            const costEgp = Math.round(m.actualSpendEgp * fleetCostShare);
+            const distKm = Math.round(m.distanceKm * fleetDistanceShare);
+            const opHours = Math.round(m.operatingHours * fleetHoursShare);
+            const leakEgp = Math.round(m.leakLossEgp * fleetLeakShare);
+            return {
+              label: m.month,
+              costEgp,
+              costPerKm: distKm > 0 ? Number((costEgp / distKm).toFixed(2)) : 0,
+              leakEgp,
+              costPerHr: opHours > 0 ? Number((costEgp / opHours).toFixed(2)) : 0,
+            };
+          });
+
+    return {
+      totalFuelCost: points.map((p) => ({ date: p.label, value: p.costEgp })),
+      costPerKm: points.map((p) => ({ date: p.label, value: p.costPerKm })),
+      leakLoss: points.map((p) => ({ date: p.label, value: p.leakEgp })),
+      costPerOperatingHour: points.map((p) => ({ date: p.label, value: p.costPerHr })),
+    };
+  }, [
+    data,
+    periodMeta.start,
+    periodMeta.end,
+    fleetCostShare,
+    fleetDistanceShare,
+    fleetHoursShare,
+    fleetLeakShare,
+  ]);
 
   // ---- Summary KPI Cards Calculations ----
   const kpis = useMemo(() => {
-    const totalSpendEgp = scopedVehicles.reduce((sum, v) => sum + v.totalFuelCostEgp, 0);
-    const plannedBudgetEgp = scopedVehicles.reduce((sum, v) => sum + v.plannedBudgetEgp, 0);
+    const totalFuelCostEgp = scopedVehicles.reduce((sum, v) => sum + v.totalFuelCostEgp, 0);
     const totalDistanceKm = scopedVehicles.reduce((sum, v) => sum + v.distanceKm, 0);
+    const totalOperatingHours = scopedVehicles.reduce((sum, v) => sum + v.operatingHours, 0);
     const totalLiters = scopedVehicles.reduce((sum, v) => sum + v.fuelConsumedLiters, 0);
     const totalLeakLossEgp = scopedVehicles.reduce((sum, v) => sum + v.leakLossCostEgp, 0);
     const totalLeakedLiters = scopedVehicles.reduce((sum, v) => sum + v.leakedLiters, 0);
@@ -422,83 +287,28 @@ export function CostAnalysisView() {
       0
     );
 
-    const costPerKmEgp = totalDistanceKm > 0 ? totalSpendEgp / totalDistanceKm : 0;
-    const budgetVarianceEgp = totalSpendEgp - plannedBudgetEgp;
-    const budgetVariancePercent =
-      plannedBudgetEgp > 0 ? (budgetVarianceEgp / plannedBudgetEgp) * 100 : 0;
+    const costPerKmEgp = totalDistanceKm > 0 ? totalFuelCostEgp / totalDistanceKm : 0;
+    const costPerOperatingHourEgp =
+      totalOperatingHours > 0 ? totalFuelCostEgp / totalOperatingHours : 0;
 
     return {
-      totalSpendEgp,
-      plannedBudgetEgp,
+      totalFuelCostEgp,
       totalDistanceKm,
+      totalOperatingHours,
       totalLiters,
       costPerKmEgp,
+      costPerOperatingHourEgp,
       totalLeakLossEgp,
       totalLeakedLiters,
       vehiclesWithLeaks,
       totalIdleWasteEgp,
       totalPotentialSavingsEgp,
-      budgetVarianceEgp,
-      budgetVariancePercent,
     };
   }, [scopedVehicles]);
 
-  // ---- Cost Breakdown Chart Data (By Group vs. By Vehicle) ----
-  const groupBreakdownData = useMemo<BreakdownPieItem[]>(() => {
-    const map = new Map<string, { costEgp: number; vehicleCount: number }>();
-    for (const v of scopedVehicles) {
-      const existing = map.get(v.fleetGroup) ?? { costEgp: 0, vehicleCount: 0 };
-      existing.costEgp += v.totalFuelCostEgp;
-      existing.vehicleCount += 1;
-      map.set(v.fleetGroup, existing);
-    }
-    const grandTotal = Array.from(map.values()).reduce((sum, item) => sum + item.costEgp, 0);
-    return Array.from(map.entries())
-      .map(([name, stats]) => ({
-        name,
-        costEgp: stats.costEgp,
-        vehicleCount: stats.vehicleCount,
-        percentage: grandTotal > 0 ? (stats.costEgp / grandTotal) * 100 : 0,
-        color: GROUP_COLORS[name] ?? '#8493A5',
-      }))
-      .sort((a, b) => b.costEgp - a.costEgp);
-  }, [scopedVehicles]);
-
-  const topVehicleBreakdownData = useMemo(() => {
-    return [...scopedVehicles]
-      .sort((a, b) => b.totalFuelCostEgp - a.totalFuelCostEgp)
-      .slice(0, 8)
-      .map((v) => ({
-        vehicleNo: v.vehicleNo,
-        costEgp: v.totalFuelCostEgp,
-        fleetGroup: v.fleetGroup,
-        costPerKmEgp: v.costPerKmEgp,
-        color: GROUP_COLORS[v.fleetGroup] ?? '#2A7EBD',
-      }));
-  }, [scopedVehicles]);
-
-  // ---- Fuel Spend vs. Distance Traveled Chart Data ----
-  const spendVsDistanceData = useMemo(() => {
-    if (spendDistanceMode === 'monthly') {
-      return monthlyTrendData.map((m) => ({
-        label: m.month,
-        spendEgp: m.actualSpendEgp,
-        distanceKm: m.distanceKm,
-      }));
-    }
-    return [...scopedVehicles]
-      .sort((a, b) => b.totalFuelCostEgp - a.totalFuelCostEgp)
-      .slice(0, 12)
-      .map((v) => ({
-        label: v.vehicleNo,
-        spendEgp: v.totalFuelCostEgp,
-        distanceKm: v.distanceKm,
-      }));
-  }, [spendDistanceMode, monthlyTrendData, scopedVehicles]);
-
   const { exportCSV, exporting, exportedFormat } = useExport(
     tableRows,
-    `cost-analysis-${selectedPeriod}.csv`,
+    `fuel-cost-analysis-${selectedPeriod}.csv`,
     EXPORT_COLUMNS
   );
 
@@ -521,6 +331,15 @@ export function CostAnalysisView() {
     searchQuery.trim() !== '';
 
   const targetCostPerKm = data?.targetCostPerKmEgp ?? 2.35;
+  const targetCostPerHour = data?.targetCostPerHourEgp ?? 54.0;
+
+  const scopeSubtitle = useMemo(() => {
+    const periodLabel =
+      PERIOD_OPTIONS.find((opt) => opt.value === selectedPeriod)?.label ?? 'Full Year 2025';
+    if (selectedVehicle !== 'all') return `${selectedVehicle} · ${periodLabel}`;
+    if (selectedGroup !== 'all') return `${selectedGroup} · ${periodLabel}`;
+    return `All Vehicles · ${periodLabel}`;
+  }, [selectedPeriod, selectedGroup, selectedVehicle]);
 
   const columns = useMemo<DataTableColumn<VehicleCostEfficiencyRow>[]>(
     () => [
@@ -592,6 +411,31 @@ export function CostAnalysisView() {
         },
       },
       {
+        key: 'costPerOperatingHourEgp',
+        header: 'Cost / Operating Hr',
+        align: 'right',
+        sortable: true,
+        render: (val, row) => {
+          const rate = Number(val);
+          const colorClass =
+            rate <= targetCostPerHour
+              ? 'text-success-dark'
+              : rate <= targetCostPerHour + 4
+                ? 'text-warning-dark'
+                : 'text-danger-dark';
+          return (
+            <div className="text-right">
+              <span className={cn('font-semibold', colorClass)}>
+                EGP {rate.toFixed(2)}/hr
+              </span>
+              <p className="text-[11px] text-ink-muted">
+                {formatNumber(row.operatingHours, 0)} hrs
+              </p>
+            </div>
+          );
+        },
+      },
+      {
         key: 'idleWasteCostEgp',
         header: 'Idle Fuel Waste Cost',
         align: 'right',
@@ -641,17 +485,17 @@ export function CostAnalysisView() {
         ),
       },
     ],
-    [targetCostPerKm]
+    [targetCostPerKm, targetCostPerHour]
   );
 
-  const isOverBudget = kpis.budgetVarianceEgp > 0;
   const isAboveTargetCostPerKm = kpis.costPerKmEgp > targetCostPerKm;
+  const isAboveTargetCostPerHour = kpis.costPerOperatingHourEgp > targetCostPerHour;
 
   return (
     <div className="space-y-6">
       {/* Page Header & Financial Scope Bar */}
       <section
-        aria-label="Cost analysis filters and actions"
+        aria-label="Fuel cost analysis filters and actions"
         className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-line/80 bg-white p-4 shadow-card"
       >
         <div className="flex flex-wrap items-center gap-3">
@@ -722,7 +566,7 @@ export function CostAnalysisView() {
       ) : error || !data ? (
         <ErrorState
           compact
-          title="Unable to load cost analysis data"
+          title="Unable to load fuel cost analysis data"
           message={error ?? 'Failed to fetch fleet financial cost metrics.'}
           onRetry={refetch}
         />
@@ -732,18 +576,18 @@ export function CostAnalysisView() {
             aria-label="Financial KPI summary"
             className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
           >
-            {/* Card 1: Total Fuel Spend */}
+            {/* Card 1: Total Fuel Cost */}
             <div className="flex flex-col justify-between rounded-card border border-line/80 bg-white p-5 shadow-card transition-shadow duration-200 hover:shadow-card-hover">
               <div className="flex items-start justify-between gap-3">
                 <p className="text-xs font-medium uppercase tracking-wide text-ink-muted">
-                  Total Fuel Spend
+                  Total Fuel Cost
                 </p>
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-50 text-ocean-strong">
                   <Banknote className="h-5 w-5" aria-hidden="true" />
                 </span>
               </div>
               <p className="mt-3 text-2xl font-bold tracking-tight text-ink">
-                {formatEgp(kpis.totalSpendEgp)}
+                {formatEgp(kpis.totalFuelCostEgp)}
               </p>
               <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-ink-muted">
                 <span className="font-semibold text-ink">
@@ -814,304 +658,83 @@ export function CostAnalysisView() {
               </div>
             </div>
 
-            {/* Card 4: Budget Variance (Actual vs. Planned) */}
+            {/* Card 4: Cost per Operating Hour (EGP/hr) */}
             <div className="flex flex-col justify-between rounded-card border border-line/80 bg-white p-5 shadow-card transition-shadow duration-200 hover:shadow-card-hover">
               <div className="flex items-start justify-between gap-3">
                 <p className="text-xs font-medium uppercase tracking-wide text-ink-muted">
-                  Budget Variance
+                  Cost per Operating Hour
                 </p>
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#ECEFFA] text-royal">
-                  <Scale className="h-5 w-5" aria-hidden="true" />
+                  <Timer className="h-5 w-5" aria-hidden="true" />
                 </span>
               </div>
-              <p
-                className={cn(
-                  'mt-3 text-2xl font-bold tracking-tight',
-                  isOverBudget ? 'text-danger-dark' : 'text-success-dark'
-                )}
-              >
-                {kpis.budgetVarianceEgp > 0 ? '+' : ''}
-                {formatEgp(kpis.budgetVarianceEgp)}
+              <p className="mt-3 text-2xl font-bold tracking-tight text-ink">
+                EGP {kpis.costPerOperatingHourEgp.toFixed(2)}
+                <span className="ml-1 text-sm font-semibold text-ink-muted">/hr</span>
               </p>
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <span
                   className={cn(
                     'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold',
-                    isOverBudget
-                      ? 'bg-danger-light text-danger-dark'
+                    isAboveTargetCostPerHour
+                      ? 'bg-warning-light text-warning-dark'
                       : 'bg-success-light text-success-dark'
                   )}
                 >
-                  {isOverBudget ? (
+                  {isAboveTargetCostPerHour ? (
                     <TrendingUp className="h-3.5 w-3.5" aria-hidden="true" />
                   ) : (
                     <TrendingDown className="h-3.5 w-3.5" aria-hidden="true" />
                   )}
-                  {formatPercent(kpis.budgetVariancePercent)}
+                  {isAboveTargetCostPerHour ? 'Above' : 'Within'} target
                 </span>
                 <span className="text-xs text-ink-muted">
-                  vs. Planned {formatEgp(kpis.plannedBudgetEgp)}
+                  {formatNumber(kpis.totalOperatingHours, 0)} hrs total
                 </span>
               </div>
             </div>
           </section>
 
-          {/* 2. Visual Charts Row 1: Monthly Fuel Cost Trends + Cost Breakdown */}
+          {/* 2. Four Cost Analysis Trend Figures */}
           <section
-            aria-label="Fuel cost trends and breakdown charts"
-            className="grid grid-cols-1 gap-6 xl:grid-cols-3"
+            aria-label="Total fuel cost, cost per kilometer, estimated fuel leak loss, and cost per operating hour figures"
+            className="grid grid-cols-1 gap-6 lg:grid-cols-2"
           >
-            {/* Chart 1: Monthly Fuel Cost Trends (Actual vs. Planned) */}
-            <ChartCard
-              title="Monthly Fuel Cost Trends (EGP)"
-              subtitle="Actual monthly fuel spend compared against planned fleet budget"
-              className="xl:col-span-2"
-              ariaLabel="Monthly fuel cost trends comparing actual spend and planned budget in EGP"
-            >
-              <ResponsiveContainer width="100%" height={300}>
-                <ComposedChart
-                  data={monthlyTrendData}
-                  margin={{ top: 10, right: 12, left: 4, bottom: 4 }}
-                >
-                  <defs>
-                    <linearGradient id={spendAreaGradientId} x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#2A7EBD" stopOpacity={0.28} />
-                      <stop offset="95%" stopColor="#2A7EBD" stopOpacity={0.02} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#DDE3EA" vertical={false} />
-                  <XAxis
-                    dataKey="month"
-                    tick={{ fontSize: 11, fill: '#4A5872' }}
-                    tickLine={false}
-                    axisLine={{ stroke: '#DDE3EA' }}
-                  />
-                  <YAxis
-                    tick={{ fontSize: 11, fill: '#4A5872' }}
-                    tickLine={false}
-                    axisLine={false}
-                    width={62}
-                    tickFormatter={(val: number) => `EGP ${formatCompactEgpTick(val)}`}
-                  />
-                  <RechartsTooltip content={<MonthlyCostTrendTooltip />} />
-                  <Legend
-                    wrapperStyle={{ fontSize: '12px', paddingTop: '10px' }}
-                    iconType="circle"
-                    iconSize={8}
-                  />
-                  <Area
-                    type="monotone"
-                    dataKey="actualSpendEgp"
-                    name="Actual Spend (EGP)"
-                    stroke="#2A7EBD"
-                    strokeWidth={2.5}
-                    fillOpacity={1}
-                    fill={`url(#${spendAreaGradientId})`}
-                    activeDot={{ r: 5, strokeWidth: 2, stroke: '#FFFFFF', fill: '#2A7EBD' }}
-                  />
-                  <Line
-                    type="monotone"
-                    dataKey="plannedBudgetEgp"
-                    name="Planned Budget (EGP)"
-                    stroke="#C98A1B"
-                    strokeWidth={2}
-                    strokeDasharray="6 4"
-                    dot={false}
-                    activeDot={{ r: 4, strokeWidth: 2, stroke: '#FFFFFF', fill: '#C98A1B' }}
-                  />
-                </ComposedChart>
-              </ResponsiveContainer>
-            </ChartCard>
-
-            {/* Chart 2: Cost Breakdown by Group or Vehicle */}
-            <ChartCard
-              title="Cost Breakdown"
-              subtitle={
-                breakdownMode === 'group'
-                  ? 'Fuel spend distribution by vehicle group (EGP)'
-                  : 'Top vehicles ranked by total fuel spend (EGP)'
-              }
-              tabs={BREAKDOWN_TABS}
-              activeTab={breakdownMode}
-              onTabChange={(key) => setBreakdownMode(key === 'vehicle' ? 'vehicle' : 'group')}
-              ariaLabel={`Cost breakdown ${breakdownMode === 'group' ? 'by vehicle group' : 'by vehicle'}`}
-            >
-              {breakdownMode === 'group' ? (
-                <div className="flex flex-col gap-3">
-                  <div className="relative h-[200px] w-full">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <PieChart>
-                        <Pie
-                          data={groupBreakdownData}
-                          dataKey="costEgp"
-                          nameKey="name"
-                          cx="50%"
-                          cy="50%"
-                          innerRadius="60%"
-                          outerRadius="86%"
-                          paddingAngle={2}
-                          stroke="none"
-                        >
-                          {groupBreakdownData.map((entry) => (
-                            <Cell key={entry.name} fill={entry.color} />
-                          ))}
-                        </Pie>
-                        <RechartsTooltip content={<BreakdownPieTooltip />} />
-                      </PieChart>
-                    </ResponsiveContainer>
-                    <div
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center"
-                    >
-                      <span className="text-base font-bold leading-tight text-ink">
-                        EGP {formatCompactEgpTick(kpis.totalSpendEgp)}
-                      </span>
-                      <span className="mt-0.5 text-[11px] font-medium text-ink-muted">
-                        Total Spend
-                      </span>
-                    </div>
-                  </div>
-
-                  <ul className="space-y-2 border-t border-line/70 pt-3">
-                    {groupBreakdownData.map((item) => (
-                      <li
-                        key={item.name}
-                        className="flex items-center justify-between gap-2 text-xs"
-                      >
-                        <span className="flex min-w-0 items-center gap-2 text-ink">
-                          <span
-                            className="h-2.5 w-2.5 shrink-0 rounded-full"
-                            style={{ backgroundColor: item.color }}
-                            aria-hidden="true"
-                          />
-                          <span className="truncate font-medium">{item.name}</span>
-                        </span>
-                        <span className="shrink-0 font-semibold text-ink">
-                          {formatEgp(item.costEgp)}{' '}
-                          <span className="font-normal text-ink-muted">
-                            ({item.percentage.toFixed(1)}%)
-                          </span>
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ) : (
-                <ResponsiveContainer width="100%" height={300}>
-                  <RechartsBarChart
-                    data={topVehicleBreakdownData}
-                    layout="vertical"
-                    margin={{ top: 4, right: 16, left: 4, bottom: 4 }}
-                  >
-                    <CartesianGrid strokeDasharray="3 3" stroke="#DDE3EA" horizontal={false} />
-                    <XAxis
-                      type="number"
-                      tick={{ fontSize: 10, fill: '#4A5872' }}
-                      tickLine={false}
-                      axisLine={{ stroke: '#DDE3EA' }}
-                      tickFormatter={(val: number) => formatCompactEgpTick(val)}
-                    />
-                    <YAxis
-                      type="category"
-                      dataKey="vehicleNo"
-                      width={86}
-                      tick={{ fontSize: 10, fill: '#14213D' }}
-                      tickLine={false}
-                      axisLine={false}
-                    />
-                    <RechartsTooltip
-                      content={<VehicleBarTooltip />}
-                      cursor={{ fill: '#EEF2F6', opacity: 0.6 }}
-                    />
-                    <Bar dataKey="costEgp" radius={[0, 6, 6, 0]} maxBarSize={18}>
-                      {topVehicleBreakdownData.map((entry) => (
-                        <Cell key={entry.vehicleNo} fill={entry.color} />
-                      ))}
-                    </Bar>
-                  </RechartsBarChart>
-                </ResponsiveContainer>
-              )}
-            </ChartCard>
+            <AreaChart
+              title="Total Fuel Cost"
+              subtitle={scopeSubtitle}
+              data={costTrendSeries.totalFuelCost}
+              color="#2A7EBD"
+              valueType="egp"
+              showTimeframeToggle={false}
+            />
+            <AreaChart
+              title="Cost per Kilometer"
+              subtitle={scopeSubtitle}
+              data={costTrendSeries.costPerKm}
+              color="#48B0B8"
+              valueType="egpPerKm"
+              showTimeframeToggle={false}
+            />
+            <AreaChart
+              title="Estimated Fuel Leak Loss"
+              subtitle={scopeSubtitle}
+              data={costTrendSeries.leakLoss}
+              color="#C2413A"
+              valueType="egp"
+              showTimeframeToggle={false}
+            />
+            <AreaChart
+              title="Cost per Operating Hour"
+              subtitle={scopeSubtitle}
+              data={costTrendSeries.costPerOperatingHour}
+              color="#283A88"
+              valueType="egpPerHr"
+              showTimeframeToggle={false}
+            />
           </section>
 
-          {/* 3. Visual Charts Row 2: Fuel Spend vs. Distance Traveled */}
-          <section aria-label="Fuel spend versus distance traveled">
-            <ChartCard
-              title="Fuel Spend vs. Distance Traveled"
-              subtitle={
-                spendDistanceMode === 'monthly'
-                  ? 'Monthly correlation between total fuel spend (EGP) and total fleet distance covered (km)'
-                  : 'Vehicle-level comparison of fuel spend (EGP) against distance traveled (km)'
-              }
-              tabs={SPEND_DISTANCE_TABS}
-              activeTab={spendDistanceMode}
-              onTabChange={(key) =>
-                setSpendDistanceMode(key === 'vehicle' ? 'vehicle' : 'monthly')
-              }
-              ariaLabel="Fuel spend versus distance traveled chart"
-            >
-              <ResponsiveContainer width="100%" height={300}>
-                <ComposedChart
-                  data={spendVsDistanceData}
-                  margin={{ top: 10, right: 12, left: 4, bottom: 4 }}
-                >
-                  <CartesianGrid strokeDasharray="3 3" stroke="#DDE3EA" vertical={false} />
-                  <XAxis
-                    dataKey="label"
-                    tick={{ fontSize: 11, fill: '#4A5872' }}
-                    tickLine={false}
-                    axisLine={{ stroke: '#DDE3EA' }}
-                  />
-                  <YAxis
-                    yAxisId="left"
-                    tick={{ fontSize: 11, fill: '#4A5872' }}
-                    tickLine={false}
-                    axisLine={false}
-                    width={62}
-                    tickFormatter={(val: number) => `EGP ${formatCompactEgpTick(val)}`}
-                  />
-                  <YAxis
-                    yAxisId="right"
-                    orientation="right"
-                    tick={{ fontSize: 11, fill: '#4A5872' }}
-                    tickLine={false}
-                    axisLine={false}
-                    width={64}
-                    tickFormatter={(val: number) => formatCompactKmTick(val)}
-                  />
-                  <RechartsTooltip
-                    content={<SpendDistanceTooltip />}
-                    cursor={{ fill: '#EEF2F6', opacity: 0.6 }}
-                  />
-                  <Legend
-                    wrapperStyle={{ fontSize: '12px', paddingTop: '10px' }}
-                    iconType="circle"
-                    iconSize={8}
-                  />
-                  <Bar
-                    yAxisId="left"
-                    dataKey="spendEgp"
-                    name="Fuel Spend (EGP)"
-                    fill="#2A7EBD"
-                    radius={[6, 6, 0, 0]}
-                    maxBarSize={28}
-                  />
-                  <Line
-                    yAxisId="right"
-                    type="monotone"
-                    dataKey="distanceKm"
-                    name="Distance Traveled (km)"
-                    stroke="#48B0B8"
-                    strokeWidth={2.5}
-                    dot={{ r: 3.5, fill: '#48B0B8', strokeWidth: 1.5, stroke: '#FFFFFF' }}
-                    activeDot={{ r: 5.5, fill: '#48B0B8', strokeWidth: 2, stroke: '#FFFFFF' }}
-                  />
-                </ComposedChart>
-              </ResponsiveContainer>
-            </ChartCard>
-          </section>
-
-          {/* 4. Cost Efficiency Table */}
+          {/* 3. Cost Efficiency Table */}
           <Card noPadding>
             <Card.Header>
               <div className="min-w-0 flex-1">
@@ -1125,8 +748,9 @@ export function CostAnalysisView() {
                 </div>
                 <p className="mt-0.5 text-xs text-ink-muted">
                   Total fuel cost, cost per kilometer (target EGP {targetCostPerKm.toFixed(2)}/km),
-                  idle fuel waste cost ({formatEgp(kpis.totalIdleWasteEgp)} total), and recoverable
-                  savings per vehicle.
+                  cost per operating hour (target EGP {targetCostPerHour.toFixed(2)}/hr), idle fuel
+                  waste ({formatEgp(kpis.totalIdleWasteEgp)} total), and recoverable savings per
+                  vehicle.
                 </p>
               </div>
               <div className="flex shrink-0 flex-wrap items-center gap-3">
@@ -1145,8 +769,8 @@ export function CostAnalysisView() {
                 columns={columns}
                 data={paginatedRows}
                 rowKey={(row) => row.vehicleNo}
-                caption="Vehicle cost efficiency breakdown in EGP"
-                emptyMessage="No vehicles match your current cost analysis filters."
+                caption="Vehicle fuel cost efficiency breakdown in EGP"
+                emptyMessage="No vehicles match your current fuel cost analysis filters."
               />
             </Card.Body>
             {tableRows.length > 0 ? (
