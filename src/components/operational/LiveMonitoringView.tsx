@@ -15,6 +15,7 @@ import {
   Minus,
   RefreshCw,
   Route,
+  Timer,
   TrendingDown,
   TrendingUp,
   Truck,
@@ -31,45 +32,36 @@ import {
 import { cn, formatPercent } from '@/lib/utils';
 import { api } from '@/services/api';
 import { useAppStore } from '@/store/useAppStore';
-import type { KPICard as KPICardData } from '@/types';
 import {
   LiveMonitoringDashboardEmbed,
   type LiveDashboardStatusInfo,
 } from './LiveMonitoringDashboardEmbed';
 
-interface LiveKPIVisual {
-  icon: React.ReactNode;
-  iconBg: string;
+interface GroupedMetricItem {
+  id: string;
+  titleEn: string;
+  titleAr: string;
+  value: number;
+  formattedValue: string;
+  changePercent: number;
+  changeDirection: 'up' | 'down' | 'neutral';
+  comparedTo: string;
   positiveIsGood: boolean;
+  icon: React.ReactNode;
 }
 
-const LIVE_KPI_VISUAL_MAP: Record<string, LiveKPIVisual> = {
-  'total-refuel-cost': {
-    icon: <Banknote className="h-4 w-4" />,
-    iconBg: 'bg-primary-50 text-ocean-strong',
-    positiveIsGood: false,
-  },
-  'total-fuel-consumption': {
-    icon: <Fuel className="h-4 w-4" />,
-    iconBg: 'bg-[#E6F4F5] text-turquoise-deep',
-    positiveIsGood: false,
-  },
-  'fuel-consumption-rate': {
-    icon: <Gauge className="h-4 w-4" />,
-    iconBg: 'bg-success-light text-success-dark',
-    positiveIsGood: true,
-  },
-  'total-distance': {
-    icon: <Route className="h-4 w-4" />,
-    iconBg: 'bg-[#E8F4FA] text-ocean',
-    positiveIsGood: true,
-  },
-  'total-refuels': {
-    icon: <Droplets className="h-4 w-4" />,
-    iconBg: 'bg-[#ECEFFA] text-royal',
-    positiveIsGood: true,
-  },
-};
+interface SummaryGroupCardConfig {
+  id: string;
+  titleEn: string;
+  titleAr: string;
+  badgeText?: string;
+  headerIcon: React.ReactNode;
+  accentTopBorder: string;
+  headerBg: string;
+  headerIconBg: string;
+  metricIconBg: string;
+  metrics: [GroupedMetricItem, GroupedMetricItem];
+}
 
 function getCurrentLocalDateTime(): string {
   return format(new Date(), "yyyy-MM-dd'T'HH:mm");
@@ -81,6 +73,10 @@ function formatEgp(value: number): string {
 
 function formatKm(value: number): string {
   return `${new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(value)} km`;
+}
+
+function formatHours(value: number): string {
+  return `${new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(value)} hrs`;
 }
 
 function formatLiters(value: number): string {
@@ -104,7 +100,7 @@ export function LiveMonitoringView() {
   const [exporting, setExporting] = useState(false);
   const [exportedRecently, setExportedRecently] = useState(false);
 
-  // Unified map workspace controls (eliminating duplicate second header bar)
+  // Unified map workspace controls
   const [mapReloadSignal, setMapReloadSignal] = useState(0);
   const [mapExpanded, setMapExpanded] = useState(false);
   const [mapStatus, setMapStatus] = useState<LiveDashboardStatusInfo>({
@@ -148,6 +144,8 @@ export function LiveMonitoringView() {
     return {
       kpis,
       totalDistance: movingFuel.totalDistance,
+      totalOperatingHours: movingFuel.totalOperatingHours,
+      efficiencyRatio: movingFuel.efficiencyRatio,
       totalActiveVehicles: liveStatus.totalActiveVehicles,
     };
   }, [selectedDateTime, filters.vehicleGroup]);
@@ -158,57 +156,136 @@ export function LiveMonitoringView() {
     return vehiclesKpi?.value ?? 120;
   }, [kpiData]);
 
-  const liveKpis = useMemo<KPICardData[]>(() => {
+  // 3 Grouped High-Contrast Summary Cards
+  const summaryGroups = useMemo<SummaryGroupCardConfig[]>(() => {
     if (!kpiData) return [];
 
-    const cards: KPICardData[] = [];
+    const costKpi = kpiData.kpis.find((item) => item.id === 'total-fuel-cost');
     const consumptionKpi = kpiData.kpis.find((item) => item.id === 'total-fuel-consumption');
-    const totalRefueledLiters = Math.round((consumptionKpi?.value ?? 91246) * 1.039);
+    const entriesKpi = kpiData.kpis.find((item) => item.id === 'total-fuel-entries');
+    const mileageKpi = kpiData.kpis.find((item) => item.id === 'average-mileage');
 
-    for (const kpi of kpiData.kpis) {
-      if (kpi.id === 'total-vehicles') {
-        continue;
-      }
+    const totalRefuelCostEgp = costKpi?.value ?? 2865430;
+    const totalConsumptionLiters = consumptionKpi?.value ?? 91246;
+    const totalRefueledLiters = Math.round(totalConsumptionLiters * 1.039);
+    const fuelConsumptionCostEgp = Math.round(
+      totalRefuelCostEgp * (totalConsumptionLiters / Math.max(1, totalRefueledLiters))
+    );
+    const avgRateText = mileageKpi
+      ? `${mileageKpi.value.toFixed(2)} ${t.common.kmPerL}`
+      : `${kpiData.efficiencyRatio.toFixed(2)} ${t.common.kmPerL}`;
 
-      if (kpi.id === 'total-fuel-cost') {
-        cards.push({
-          ...kpi,
-          id: 'total-refuel-cost',
-          title: 'Total Refuel Cost',
-          unit: 'EGP',
-          formattedValue: formatEgp(kpi.value),
-        });
-      } else if (kpi.id === 'average-mileage') {
-        cards.push({
-          ...kpi,
-          id: 'fuel-consumption-rate',
-          title: 'Fuel Consumption Rate',
-        });
-        cards.push({
-          id: 'total-distance',
-          title: t.liveMonitoring.totalDistance,
-          value: kpiData.totalDistance,
-          formattedValue: formatKm(kpiData.totalDistance),
-          unit: 'km',
-          changePercent: 6.1,
-          changeDirection: 'up',
-          comparedTo: 'vs last month',
-        });
-      } else if (kpi.id === 'total-fuel-entries') {
-        cards.push({
-          ...kpi,
-          id: 'total-refuels',
-          title: t.liveMonitoring.totalRefuels,
-          value: totalRefueledLiters,
-          formattedValue: formatLiters(totalRefueledLiters),
-          unit: 'Ltr',
-        });
-      } else {
-        cards.push(kpi);
-      }
-    }
-
-    return cards;
+    return [
+      {
+        id: 'refueling-summary',
+        titleEn: 'Refueling Summary',
+        titleAr: 'ملخص التزود بالوقود',
+        headerIcon: <Droplets className="h-4 w-4" />,
+        accentTopBorder: 'border-t-royal',
+        headerBg: 'bg-[#ECEFFA]/75',
+        headerIconBg: 'bg-royal text-white',
+        metricIconBg: 'bg-[#ECEFFA] text-royal',
+        metrics: [
+          {
+            id: 'total-refuel-cost',
+            titleEn: 'Total Refuel Cost',
+            titleAr: 'إجمالي تكلفة التزود',
+            value: totalRefuelCostEgp,
+            formattedValue: formatEgp(totalRefuelCostEgp),
+            changePercent: costKpi?.changePercent ?? 3.2,
+            changeDirection: costKpi?.changeDirection ?? 'up',
+            comparedTo: costKpi?.comparedTo ?? 'vs last month',
+            positiveIsGood: false,
+            icon: <Banknote className="h-4 w-4" />,
+          },
+          {
+            id: 'total-refuels',
+            titleEn: 'Total Refuels',
+            titleAr: 'إجمالي كمية التزود',
+            value: totalRefueledLiters,
+            formattedValue: formatLiters(totalRefueledLiters),
+            changePercent: entriesKpi?.changePercent ?? 5.6,
+            changeDirection: entriesKpi?.changeDirection ?? 'up',
+            comparedTo: entriesKpi?.comparedTo ?? 'vs last month',
+            positiveIsGood: true,
+            icon: <Droplets className="h-4 w-4" />,
+          },
+        ],
+      },
+      {
+        id: 'fuel-consumption-summary',
+        titleEn: 'Fuel Consumption Summary',
+        titleAr: 'ملخص استهلاك الوقود',
+        badgeText: avgRateText,
+        headerIcon: <Fuel className="h-4 w-4" />,
+        accentTopBorder: 'border-t-ocean-strong',
+        headerBg: 'bg-primary-50/85',
+        headerIconBg: 'bg-ocean-strong text-white',
+        metricIconBg: 'bg-[#E6F4F5] text-turquoise-deep',
+        metrics: [
+          {
+            id: 'fuel-consumption-cost',
+            titleEn: 'Fuel Consumption Cost',
+            titleAr: 'تكلفة استهلاك الوقود',
+            value: fuelConsumptionCostEgp,
+            formattedValue: formatEgp(fuelConsumptionCostEgp),
+            changePercent: consumptionKpi?.changePercent ?? -1.8,
+            changeDirection: consumptionKpi?.changeDirection ?? 'down',
+            comparedTo: consumptionKpi?.comparedTo ?? 'vs last month',
+            positiveIsGood: false,
+            icon: <Banknote className="h-4 w-4" />,
+          },
+          {
+            id: 'total-fuel-consumption',
+            titleEn: 'Total Fuel Consumption',
+            titleAr: 'إجمالي استهلاك الوقود',
+            value: totalConsumptionLiters,
+            formattedValue: formatLiters(totalConsumptionLiters),
+            changePercent: consumptionKpi?.changePercent ?? -1.8,
+            changeDirection: consumptionKpi?.changeDirection ?? 'down',
+            comparedTo: consumptionKpi?.comparedTo ?? 'vs last month',
+            positiveIsGood: false,
+            icon: <Fuel className="h-4 w-4" />,
+          },
+        ],
+      },
+      {
+        id: 'distance-operating-hours',
+        titleEn: 'Distance & Operating Hours',
+        titleAr: 'المسافة وساعات التشغيل',
+        headerIcon: <Route className="h-4 w-4" />,
+        accentTopBorder: 'border-t-success-dark',
+        headerBg: 'bg-success-light/65',
+        headerIconBg: 'bg-success-dark text-white',
+        metricIconBg: 'bg-success-light text-success-dark',
+        metrics: [
+          {
+            id: 'total-distance',
+            titleEn: 'Total Distance',
+            titleAr: 'إجمالي المسافة',
+            value: kpiData.totalDistance,
+            formattedValue: formatKm(kpiData.totalDistance),
+            changePercent: 6.1,
+            changeDirection: 'up',
+            comparedTo: 'vs last month',
+            positiveIsGood: true,
+            icon: <Route className="h-4 w-4" />,
+          },
+          {
+            id: 'operating-hours',
+            titleEn: 'Operating Hours',
+            titleAr: 'ساعات التشغيل',
+            value: kpiData.totalOperatingHours,
+            formattedValue: formatHours(kpiData.totalOperatingHours),
+            changePercent: 4.2,
+            changeDirection: 'up',
+            comparedTo: 'vs last month',
+            positiveIsGood: true,
+            icon: <Timer className="h-4 w-4" />,
+          },
+        ],
+      },
+    ];
   }, [kpiData, t]);
 
   const handleResetToNow = () => {
@@ -217,7 +294,7 @@ export function LiveMonitoringView() {
   };
 
   const handleExportReport = () => {
-    if (liveKpis.length === 0) return;
+    if (summaryGroups.length === 0) return;
     setExporting(true);
     setTimeout(() => {
       const dateStamp = selectedDateTime ? selectedDateTime.replace(':', '-') : 'current';
@@ -225,17 +302,26 @@ export function LiveMonitoringView() {
         `Snapshot Date & Time,${escapeCsvCell(selectedDateTime || 'Current')}`,
         `Total Active Vehicles,${activeVehiclesCount}`,
         '',
-        'Metric,Value,Change (%),Comparison',
+        'Category,Metric,Value,Change (%),Comparison',
       ];
-      liveKpis.forEach((kpi) => {
-        lines.push(
-          [
-            escapeCsvCell(translateKpiTitle(kpi.id, kpi.title, lang)),
-            escapeCsvCell(translateKpiValue(kpi.id, kpi.formattedValue, lang)),
-            escapeCsvCell(`${kpi.changePercent}%`),
-            escapeCsvCell(translateKpiSubtitle(kpi.comparedTo, lang)),
-          ].join(',')
-        );
+      summaryGroups.forEach((group) => {
+        const groupTitle = lang === 'ar' ? group.titleAr : group.titleEn;
+        group.metrics.forEach((metric) => {
+          const metricTitle = lang === 'ar' ? metric.titleAr : metric.titleEn;
+          const displayVal =
+            lang === 'ar'
+              ? translateKpiValue(metric.id, metric.formattedValue, lang).replace(' hrs', ' ساعة')
+              : metric.formattedValue;
+          lines.push(
+            [
+              escapeCsvCell(groupTitle),
+              escapeCsvCell(translateKpiTitle(metric.id, metricTitle, lang)),
+              escapeCsvCell(displayVal),
+              escapeCsvCell(`${metric.changePercent}%`),
+              escapeCsvCell(translateKpiSubtitle(metric.comparedTo, lang)),
+            ].join(',')
+          );
+        });
       });
 
       const blob = new Blob([`\uFEFF${lines.join('\n')}`], {
@@ -388,24 +474,37 @@ export function LiveMonitoringView() {
         </div>
       </section>
 
-      {/* 2. Seamless 5-Metric Summary Band (directly connected to the Live Map below) */}
+      {/* 2. Three High-Contrast Grouped Summary Cards */}
       {kpiLoading ? (
         <section
-          aria-label="Live Monitoring Key Performance Indicators"
-          className="grid grid-cols-1 divide-y divide-line/70 border-b border-line/80 bg-white sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-5 lg:divide-x rtl:lg:divide-x-reverse"
+          aria-label="Live Monitoring Summary Cards"
+          className="grid grid-cols-1 gap-4 border-b border-line/80 bg-offwhite/50 p-4 xl:grid-cols-3"
         >
-          {Array.from({ length: 5 }).map((_, idx) => (
-            <div key={idx} className="space-y-2.5 p-4">
-              <div className="flex items-center justify-between">
-                <div className="h-3 w-24 animate-pulse rounded bg-mist" />
-                <div className="h-8 w-8 animate-pulse rounded-lg bg-mist" />
+          {Array.from({ length: 3 }).map((_, idx) => (
+            <div
+              key={idx}
+              className="overflow-hidden rounded-card border border-line/80 bg-white shadow-card"
+            >
+              <div className="flex items-center gap-2.5 border-b border-line/70 bg-mist/60 px-4 py-3">
+                <div className="h-7 w-7 animate-pulse rounded-lg bg-line/70" />
+                <div className="h-4 w-40 animate-pulse rounded bg-line/70" />
               </div>
-              <div className="h-6 w-28 animate-pulse rounded bg-mist" />
-              <div className="h-4 w-20 animate-pulse rounded-full bg-mist" />
+              <div className="grid grid-cols-2 divide-x divide-line/60 p-4">
+                <div className="space-y-2 pe-3">
+                  <div className="h-3 w-24 animate-pulse rounded bg-mist" />
+                  <div className="h-6 w-28 animate-pulse rounded bg-mist" />
+                  <div className="h-4 w-20 animate-pulse rounded-full bg-mist" />
+                </div>
+                <div className="space-y-2 ps-3">
+                  <div className="h-3 w-24 animate-pulse rounded bg-mist" />
+                  <div className="h-6 w-28 animate-pulse rounded bg-mist" />
+                  <div className="h-4 w-20 animate-pulse rounded-full bg-mist" />
+                </div>
+              </div>
             </div>
           ))}
         </section>
-      ) : kpiError || liveKpis.length === 0 ? (
+      ) : kpiError || summaryGroups.length === 0 ? (
         <div className="border-b border-line/80 p-4">
           <ErrorState
             compact
@@ -417,85 +516,131 @@ export function LiveMonitoringView() {
         </div>
       ) : (
         <section
-          aria-label="Live Monitoring Key Performance Indicators"
-          className="grid grid-cols-1 divide-y divide-line/70 border-b border-line/80 bg-white sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-5 lg:divide-x rtl:lg:divide-x-reverse"
+          aria-label="Live Monitoring Summary Cards"
+          className="grid grid-cols-1 gap-4 border-b border-line/80 bg-offwhite/50 p-4 xl:grid-cols-3"
         >
-          {liveKpis.map((kpi) => {
-            const visual = LIVE_KPI_VISUAL_MAP[kpi.id] ?? {
-              icon: <Fuel className="h-4 w-4" />,
-              iconBg: 'bg-primary-50 text-ocean-strong',
-              positiveIsGood: true,
-            };
-
-            const isFavorable =
-              kpi.changeDirection === 'neutral'
-                ? null
-                : visual.positiveIsGood
-                  ? kpi.changeDirection === 'up'
-                  : kpi.changeDirection === 'down';
-
-            const trendColorClass =
-              isFavorable === null
-                ? 'bg-mist text-ink-muted'
-                : isFavorable
-                  ? 'bg-success-light text-success-dark'
-                  : 'bg-danger-light text-danger-dark';
-
-            return (
+          {summaryGroups.map((group) => (
+            <article
+              key={group.id}
+              aria-label={lang === 'ar' ? group.titleAr : group.titleEn}
+              className={cn(
+                'flex flex-col overflow-hidden rounded-card border border-line/80 border-t-4 bg-white shadow-card transition-shadow duration-200 hover:shadow-card-hover',
+                group.accentTopBorder
+              )}
+            >
+              {/* Colored Card Header */}
               <div
-                key={kpi.id}
-                className="group flex min-w-0 flex-col justify-between px-4 py-3.5 transition-colors duration-150 hover:bg-offwhite/60"
+                className={cn(
+                  'flex items-center justify-between gap-2 border-b border-line/70 px-4 py-2.5',
+                  group.headerBg
+                )}
               >
-                <div className="flex items-center justify-between gap-2">
-                  <p className="truncate text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
-                    {translateKpiTitle(kpi.id, kpi.title, lang)}
-                  </p>
+                <div className="flex min-w-0 items-center gap-2.5">
                   <span
                     aria-hidden="true"
                     className={cn(
-                      'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-transform duration-150 group-hover:scale-105',
-                      visual.iconBg
+                      'flex h-7 w-7 shrink-0 items-center justify-center rounded-lg shadow-sm',
+                      group.headerIconBg
                     )}
                   >
-                    {visual.icon}
+                    {group.headerIcon}
                   </span>
+                  <h2 className="truncate text-sm font-bold text-ink">
+                    {lang === 'ar' ? group.titleAr : group.titleEn}
+                  </h2>
                 </div>
 
-                <p className="mt-2 truncate text-xl font-bold tracking-tight text-ink 2xl:text-2xl">
-                  {translateKpiValue(kpi.id, kpi.formattedValue, lang)}
-                </p>
-
-                <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                  <span
-                    className={cn(
-                      'inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[11px] font-semibold',
-                      trendColorClass
-                    )}
-                  >
-                    {kpi.changeDirection === 'up' ? (
-                      <TrendingUp className="h-3 w-3" aria-hidden="true" />
-                    ) : kpi.changeDirection === 'down' ? (
-                      <TrendingDown className="h-3 w-3" aria-hidden="true" />
-                    ) : (
-                      <Minus className="h-3 w-3" aria-hidden="true" />
-                    )}
-                    <span>
-                      {kpi.changeDirection === 'neutral'
-                        ? '0.0%'
-                        : formatPercent(kpi.changePercent)}
-                    </span>
+                {group.badgeText ? (
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-ocean/20 bg-white/90 px-2.5 py-0.5 text-[11px] font-semibold text-ocean-strong shadow-sm">
+                    <Gauge className="h-3 w-3" aria-hidden="true" />
+                    <span>{group.badgeText}</span>
                   </span>
-                  <span className="truncate text-[11px] text-ink-muted">
-                    {translateKpiSubtitle(kpi.comparedTo, lang)}
-                  </span>
-                </div>
+                ) : null}
               </div>
-            );
-          })}
+
+              {/* Paired Side-by-Side Metrics */}
+              <div className="grid flex-1 grid-cols-1 divide-y divide-line/70 sm:grid-cols-2 sm:divide-x sm:divide-y-0 rtl:sm:divide-x-reverse">
+                {group.metrics.map((metric) => {
+                  const isFavorable =
+                    metric.changeDirection === 'neutral'
+                      ? null
+                      : metric.positiveIsGood
+                        ? metric.changeDirection === 'up'
+                        : metric.changeDirection === 'down';
+
+                  const trendColorClass =
+                    isFavorable === null
+                      ? 'bg-mist text-ink-muted'
+                      : isFavorable
+                        ? 'bg-success-light text-success-dark'
+                        : 'bg-danger-light text-danger-dark';
+
+                  const displayValue =
+                    lang === 'ar'
+                      ? translateKpiValue(metric.id, metric.formattedValue, lang).replace(
+                          ' hrs',
+                          ' ساعة'
+                        )
+                      : metric.formattedValue;
+
+                  return (
+                    <div
+                      key={metric.id}
+                      className="group/metric flex min-w-0 flex-col justify-between p-4 transition-colors duration-150 hover:bg-offwhite/50"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
+                          {lang === 'ar' ? metric.titleAr : metric.titleEn}
+                        </p>
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            'flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-transform duration-150 group-hover/metric:scale-105',
+                            group.metricIconBg
+                          )}
+                        >
+                          {metric.icon}
+                        </span>
+                      </div>
+
+                      <p className="mt-2.5 truncate text-lg font-bold tracking-tight text-ink 2xl:text-xl">
+                        {displayValue}
+                      </p>
+
+                      <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                        <span
+                          className={cn(
+                            'inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[11px] font-semibold',
+                            trendColorClass
+                          )}
+                        >
+                          {metric.changeDirection === 'up' ? (
+                            <TrendingUp className="h-3 w-3" aria-hidden="true" />
+                          ) : metric.changeDirection === 'down' ? (
+                            <TrendingDown className="h-3 w-3" aria-hidden="true" />
+                          ) : (
+                            <Minus className="h-3 w-3" aria-hidden="true" />
+                          )}
+                          <span>
+                            {metric.changeDirection === 'neutral'
+                              ? '0.0%'
+                              : formatPercent(metric.changePercent)}
+                          </span>
+                        </span>
+                        <span className="truncate text-[11px] text-ink-muted">
+                          {translateKpiSubtitle(metric.comparedTo, lang)}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </article>
+          ))}
         </section>
       )}
 
-      {/* 3. Seamless Integrated Live Monitoring GPS Dashboard (zero duplicate container/header) */}
+      {/* 3. Seamless Integrated Live Monitoring GPS Dashboard */}
       <LiveMonitoringDashboardEmbed
         seamless
         reloadSignal={mapReloadSignal}

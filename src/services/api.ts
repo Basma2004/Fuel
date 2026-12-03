@@ -12,6 +12,7 @@ import objectRegisterRaw from '@/mockData/objectRegister.json';
 import costAnalysisRaw from '@/mockData/costAnalysis.json';
 import refuelReportRaw from '@/mockData/refuelReport.json';
 import leakReportRaw from '@/mockData/leakReport.json';
+import mobileUsageReportRaw from '@/mockData/mobileUsageReport.json';
 import type {
   AbnormalAlert,
   AlertItem,
@@ -26,6 +27,7 @@ import type {
   KPICard,
   LeakIncidentRow,
   LiveMonitoringData,
+  MobileUsageRow,
   MonthlyReportRow,
   MovingFuelData,
   ObjectRegisterMockFile,
@@ -443,5 +445,46 @@ export const api = {
     }
     const qs = query.toString();
     return fetchFromApi<LeakIncidentRow[]>(`/reports/leaks${qs ? `?${qs}` : ''}`);
+  },
+
+  // ---- Mobile Usage Report ----
+  async getMobileUsageReport(filters?: {
+    vehicleGroup?: string;
+    planStatus?: string;
+    modemStatus?: string;
+    deviceType?: string;
+  }): Promise<MobileUsageRow[]> {
+    if (API_CONFIG.USE_MOCK) {
+      await simulateDelay();
+      let rows = (mobileUsageReportRaw as MobileUsageRow[]).map((r) => ({ ...r }));
+      if (filters?.vehicleGroup && filters.vehicleGroup !== 'all') {
+        rows = rows.filter((r) => r.fleetGroup === filters.vehicleGroup);
+      }
+      if (filters?.planStatus && filters.planStatus !== 'all') {
+        rows = rows.filter((r) => r.planStatus === filters.planStatus);
+      }
+      if (filters?.modemStatus && filters.modemStatus !== 'all') {
+        rows = rows.filter((r) => r.modemStatus === filters.modemStatus);
+      }
+      if (filters?.deviceType && filters.deviceType !== 'all') {
+        rows = rows.filter((r) => r.deviceType === filters.deviceType);
+      }
+      return rows;
+    }
+    const query = new URLSearchParams();
+    if (filters?.vehicleGroup && filters.vehicleGroup !== 'all') {
+      query.set('vehicleGroup', filters.vehicleGroup);
+    }
+    if (filters?.planStatus && filters.planStatus !== 'all') {
+      query.set('planStatus', filters.planStatus);
+    }
+    if (filters?.modemStatus && filters.modemStatus !== 'all') {
+      query.set('modemStatus', filters.modemStatus);
+    }
+    if (filters?.deviceType && filters.deviceType !== 'all') {
+      query.set('deviceType', filters.deviceType);
+    }
+    const qs = query.toString();
+    return fetchFromApi<MobileUsageRow[]>(`/reports/mobile-usage${qs ? `?${qs}` : ''}`);
   },
 };

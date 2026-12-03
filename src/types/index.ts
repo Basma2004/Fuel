@@ -317,6 +317,31 @@ export interface LeakIncidentRow {
   notes: string;
 }
 
+// ---- Mobile Usage Report ----
+export type MobileDeviceCategory = 'gps_modem' | 'driver_phone';
+export type MobilePlanStatus = 'active' | 'expiring_soon' | 'expired';
+export type ModemConnectivityStatus = 'online' | 'offline';
+
+export interface MobileUsageRow {
+  id: string;
+  vehicleNo: string;
+  fleetGroup: string;
+  deviceName: string;
+  deviceType: MobileDeviceCategory;
+  deviceImei: string;
+  simNumber: string;
+  carrier: string;
+  planName: string;
+  dataLimitGb: number;
+  dataUsedGb: number;
+  dataRemainingGb: number;
+  planExpiryDate: string; // YYYY-MM-DD
+  planStatus: MobilePlanStatus;
+  modemStatus: ModemConnectivityStatus;
+  signalStrengthPercent: number;
+  lastSync: string; // ISO timestamp
+}
+
 // ---- Filters ----
 export interface FilterState {
   dateRange: {

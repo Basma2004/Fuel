@@ -11,6 +11,7 @@ import {
   CalendarDays,
   CalendarRange,
   Fuel,
+  Smartphone,
   Truck,
   type LucideIcon,
 } from 'lucide-react';
@@ -27,6 +28,7 @@ const ICON_MAP: Record<NavIconName, LucideIcon> = {
   Banknote,
   Fuel,
   AlertTriangle,
+  Smartphone,
 };
 
 export interface SidebarItemProps {

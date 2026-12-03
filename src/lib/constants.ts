@@ -10,6 +10,7 @@ export const ROUTES = {
   COST_ANALYSIS: '/cost-analysis',
   REFUEL_REPORT: '/refuel-report',
   LEAK_REPORT: '/leak-report',
+  MOBILE_USAGE_REPORT: '/mobile-usage-report',
   OBJECT_REGISTER: '/object-register',
 } as const;
 
@@ -25,6 +26,7 @@ export const NAV_ITEMS = [
   { label: 'Fuel Cost Analysis', path: ROUTES.COST_ANALYSIS, icon: 'Banknote' },
   { label: 'Refuel Report', path: ROUTES.REFUEL_REPORT, icon: 'Fuel' },
   { label: 'Leak Report', path: ROUTES.LEAK_REPORT, icon: 'AlertTriangle' },
+  { label: 'Mobile Usage Report', path: ROUTES.MOBILE_USAGE_REPORT, icon: 'Smartphone' },
 ] as const;
 
 export type NavItem = (typeof NAV_ITEMS)[number];

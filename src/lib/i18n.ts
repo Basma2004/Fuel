@@ -32,6 +32,7 @@ export interface TranslationTree {
     costAnalysis: string;
     refuelReport: string;
     leakReport: string;
+    mobileUsageReport: string;
     objectRegister: string;
     uiShowcase: string;
   };
@@ -400,6 +401,50 @@ export interface TranslationTree {
       sensorsIncomplete: string;
     };
   };
+  mobileUsage: {
+    title: string;
+    subtitle: string;
+    totalSimsCard: string;
+    totalSimsSub: string;
+    connectedDevicesCard: string;
+    gpsModemsLabel: string;
+    driverPhonesLabel: string;
+    plansStatusCard: string;
+    activeLabel: string;
+    expiringLabel: string;
+    expiredLabel: string;
+    modemStatusCard: string;
+    onlineLabel: string;
+    offlineLabel: string;
+    allPlanStatuses: string;
+    allConnectivity: string;
+    allDeviceTypes: string;
+    gpsModem: string;
+    driverPhone: string;
+    searchPlaceholder: string;
+    quotaChartTitle: string;
+    quotaChartSubtitle: string;
+    consumedGbSeries: string;
+    remainingGbSeries: string;
+    healthChartTitle: string;
+    healthChartSubtitle: string;
+    modemConnectivityRatio: string;
+    tableTitle: string;
+    tableSubtitle: string;
+    used: string;
+    remaining: string;
+    ofQuota: string;
+    signal: string;
+    emptyMessage: string;
+    loadError: string;
+    cols: {
+      vehicleDevice: string;
+      simNumber: string;
+      dataQuota: string;
+      planExpiry: string;
+      modemStatus: string;
+    };
+  };
   notFound: {
     title: string;
     message: string;
@@ -436,6 +481,7 @@ export const DICTIONARY: Record<Language, TranslationTree> = {
       costAnalysis: 'Fuel Cost Analysis',
       refuelReport: 'Refuel Report',
       leakReport: 'Leak Report',
+      mobileUsageReport: 'Mobile Usage Report',
       objectRegister: 'Object Register',
       uiShowcase: 'Atomic UI Showcase',
     },
@@ -804,6 +850,52 @@ export const DICTIONARY: Record<Language, TranslationTree> = {
         sensorsIncomplete: 'Complete Sensor ID, Type, and Install Date for every sensor row.',
       },
     },
+    mobileUsage: {
+      title: 'Mobile Usage Report',
+      subtitle:
+        'Track fleet SIM cards, connected GPS modems & driver phones, data quota consumption, plan expirations, and modem connectivity.',
+      totalSimsCard: 'Total SIM Cards',
+      totalSimsSub: 'Provisioned cellular SIMs across carriers',
+      connectedDevicesCard: 'Connected Devices / Phones',
+      gpsModemsLabel: 'GPS Modems',
+      driverPhonesLabel: 'Driver Phones',
+      plansStatusCard: 'Active vs. Expiring Plans',
+      activeLabel: 'Active',
+      expiringLabel: 'Expiring Soon',
+      expiredLabel: 'Expired',
+      modemStatusCard: 'Online vs. Offline Modems',
+      onlineLabel: 'Online',
+      offlineLabel: 'Offline',
+      allPlanStatuses: 'All Plan Statuses',
+      allConnectivity: 'All Connectivity',
+      allDeviceTypes: 'All Device Types',
+      gpsModem: 'GPS Modem',
+      driverPhone: 'Driver Phone',
+      searchPlaceholder: 'Search vehicle, SIM, device, carrier...',
+      quotaChartTitle: 'Data Quota Usage by Vehicle (GB)',
+      quotaChartSubtitle: 'Consumed vs. remaining mobile data quota across top fleet SIMs',
+      consumedGbSeries: 'Consumed (GB)',
+      remainingGbSeries: 'Remaining (GB)',
+      healthChartTitle: 'Plan & Modem Health',
+      healthChartSubtitle: 'Subscription status breakdown & connectivity ratio',
+      modemConnectivityRatio: 'Modem Connectivity Ratio',
+      tableTitle: 'Usage & Device Details',
+      tableSubtitle:
+        'Per-vehicle SIM card numbers, data quota progress, plan expiry dates, and live modem connectivity.',
+      used: 'used',
+      remaining: 'left',
+      ofQuota: 'of',
+      signal: 'Signal',
+      emptyMessage: 'No SIM cards or devices match your current filters.',
+      loadError: 'Unable to load mobile usage report',
+      cols: {
+        vehicleDevice: 'Vehicle / Device',
+        simNumber: 'SIM Card Number',
+        dataQuota: 'Data Limit / Quota',
+        planExpiry: 'Plan Expiration Date',
+        modemStatus: 'Modem Connectivity',
+      },
+    },
     notFound: {
       title: 'Page not found',
       message: 'The fuel analytics module you requested does not exist or has been moved.',
@@ -838,6 +930,7 @@ export const DICTIONARY: Record<Language, TranslationTree> = {
       costAnalysis: 'تحليل تكاليف الوقود',
       refuelReport: 'تقرير التزود بالوقود',
       leakReport: 'تقرير التسريبات',
+      mobileUsageReport: 'تقرير استهلاك باقات الجوال',
       objectRegister: 'سجل المركبات',
       uiShowcase: 'عرض مكونات الواجهة',
     },
@@ -1206,6 +1299,52 @@ export const DICTIONARY: Record<Language, TranslationTree> = {
         sensorsIncomplete: 'أكمل معرّف الحساس والنوع وتاريخ التركيب لكل صف.',
       },
     },
+    mobileUsage: {
+      title: 'تقرير استهلاك باقات الجوال',
+      subtitle:
+        'متابعة شرائح SIM وأجهزة التتبع وهواتف السائقين وحصص البيانات المستهلكة والمتبقية ومواعيد انتهاء الباقات وحالة اتصال المودم.',
+      totalSimsCard: 'إجمالي شرائح SIM',
+      totalSimsSub: 'الشرائح المفعّلة عبر شبكات الاتصالات',
+      connectedDevicesCard: 'الأجهزة والهواتف المتصلة',
+      gpsModemsLabel: 'أجهزة GPS',
+      driverPhonesLabel: 'هواتف السائقين',
+      plansStatusCard: 'الباقات النشطة مقابل المنتهية',
+      activeLabel: 'نشطة',
+      expiringLabel: 'تنتهي قريبًا',
+      expiredLabel: 'منتهية',
+      modemStatusCard: 'حالة المودم (متصل / غير متصل)',
+      onlineLabel: 'متصل',
+      offlineLabel: 'غير متصل',
+      allPlanStatuses: 'جميع حالات الباقات',
+      allConnectivity: 'جميع حالات الاتصال',
+      allDeviceTypes: 'جميع أنواع الأجهزة',
+      gpsModem: 'مودم GPS',
+      driverPhone: 'هاتف سائق',
+      searchPlaceholder: 'ابحث بالمركبة أو رقم SIM أو الجهاز أو الشبكة...',
+      quotaChartTitle: 'استهلاك حصة البيانات حسب المركبة (جيجابايت)',
+      quotaChartSubtitle: 'المستهلك مقابل المتبقي من باقة البيانات لأعلى الشرائح استخدامًا',
+      consumedGbSeries: 'المستهلك (GB)',
+      remainingGbSeries: 'المتبقي (GB)',
+      healthChartTitle: 'حالة الباقات والاتصال',
+      healthChartSubtitle: 'توزيع حالة الاشتراكات ونسبة اتصال أجهزة المودم',
+      modemConnectivityRatio: 'نسبة اتصال المودم',
+      tableTitle: 'تفاصيل الاستخدام والأجهزة',
+      tableSubtitle:
+        'رقم شريحة SIM لكل مركبة وحصة البيانات وتاريخ انتهاء الباقة وحالة اتصال المودم.',
+      used: 'مستهلك',
+      remaining: 'متبقي',
+      ofQuota: 'من',
+      signal: 'الإشارة',
+      emptyMessage: 'لا توجد شرائح أو أجهزة تطابق الفلاتر الحالية.',
+      loadError: 'تعذّر تحميل تقرير استهلاك باقات الجوال',
+      cols: {
+        vehicleDevice: 'المركبة / الجهاز',
+        simNumber: 'رقم شريحة SIM',
+        dataQuota: 'حصة البيانات (المستهلك / المتبقي)',
+        planExpiry: 'تاريخ انتهاء الباقة',
+        modemStatus: 'حالة اتصال المودم',
+      },
+    },
     notFound: {
       title: 'الصفحة غير موجودة',
       message: 'الوحدة التي طلبتها غير موجودة أو تم نقلها.',
@@ -1379,6 +1518,8 @@ export function getNavLabelByPath(path: string, lang: Language): string {
       return t.refuelReport;
     case '/leak-report':
       return t.leakReport;
+    case '/mobile-usage-report':
+      return t.mobileUsageReport;
     case '/object-register':
       return t.objectRegister;
     case '/test-ui':

@@ -6,7 +6,6 @@ import { usePathname } from 'next/navigation';
 import {
   ChevronLeft,
   ChevronRight,
-  TrendingUp,
   X,
 } from 'lucide-react';
 import { useTranslation } from '@/components/providers/LanguageProvider';
@@ -113,38 +112,16 @@ function SidebarContent({
         </ul>
       </nav>
 
-      {/* Bottom promotional / status card */}
-      <div className={cn('shrink-0 border-t border-line/70 p-3', isCollapsed && !isMobile && 'px-2')}>
-        {!isCollapsed || isMobile ? (
-          <div className="rounded-card bg-gradient-to-br from-navy via-royal to-ocean p-4 text-white shadow-panel">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-turquoise/20 text-turquoise">
-              <TrendingUp className="h-4 w-4" aria-hidden="true" />
-            </div>
-            <p className="mt-3 text-sm font-semibold leading-snug">
-              {t.brand.promoTitle}
-            </p>
-            <p className="mt-1 text-xs text-white/75">
-              {t.brand.promoSubtitle}
-            </p>
-          </div>
-        ) : (
-          <div
-            title={t.brand.promoTitle}
-            className="mx-auto flex h-10 w-10 items-center justify-center rounded-card bg-gradient-to-br from-navy via-royal to-ocean text-turquoise shadow-sm"
-          >
-            <TrendingUp className="h-4 w-4" aria-hidden="true" />
-          </div>
-        )}
-
-        {/* Desktop collapse toggle */}
-        {!isMobile && onToggleCollapse ? (
+      {/* Desktop collapse toggle */}
+      {!isMobile && onToggleCollapse ? (
+        <div className={cn('shrink-0 border-t border-line/70 p-3', isCollapsed && 'px-2')}>
           <button
             type="button"
             onClick={onToggleCollapse}
             aria-label={isCollapsed ? t.brand.expandSidebar : t.brand.collapseSidebar}
             aria-expanded={!isCollapsed}
             className={cn(
-              'mt-3 flex h-9 w-full items-center justify-center gap-2 rounded-xl border border-line bg-offwhite text-xs font-medium text-ink-muted',
+              'flex h-9 w-full items-center justify-center gap-2 rounded-xl border border-line bg-offwhite text-xs font-medium text-ink-muted',
               'transition-colors hover:bg-mist hover:text-ink',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean'
             )}
@@ -166,8 +143,8 @@ function SidebarContent({
               </>
             )}
           </button>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
     </div>
   );
 }
