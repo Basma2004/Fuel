@@ -350,7 +350,7 @@ function ReportControlBar({
           />
 
           <Select
-            aria-label={`${sectionLabel} — Select vehicle group`}
+            aria-label={sectionLabel}
             value={selectedGroup}
             onChange={(e) => onGroupChange(e.target.value)}
             options={groupOptions}
@@ -358,7 +358,7 @@ function ReportControlBar({
           />
 
           <Select
-            aria-label={`${sectionLabel} — Select specific vehicle`}
+            aria-label={sectionLabel}
             value={selectedVehicle}
             onChange={(e) => onVehicleChange(e.target.value)}
             options={vehicleOptions}
@@ -458,13 +458,13 @@ export function MovingFuelView() {
   );
 
   const chartPeriodDisplayLabel = useMemo(
-    () => formatDateTimePeriod(chartStartDateTime, chartEndDateTime),
-    [chartStartDateTime, chartEndDateTime]
+    () => formatDateTimePeriod(chartStartDateTime, chartEndDateTime, lang),
+    [chartStartDateTime, chartEndDateTime, lang]
   );
 
   const tablePeriodDisplayLabel = useMemo(
-    () => formatDateTimePeriod(tableStartDateTime, tableEndDateTime),
-    [tableStartDateTime, tableEndDateTime]
+    () => formatDateTimePeriod(tableStartDateTime, tableEndDateTime, lang),
+    [tableStartDateTime, tableEndDateTime, lang]
   );
 
   // ---- Independent data fetch for Summary Cards ----
@@ -772,6 +772,8 @@ export function MovingFuelView() {
     setSearchQuery('');
   };
 
+  const isAr = lang === 'ar';
+
   const handleExportTableReport = () => {
     if (tableRows.length === 0) return;
     setExportingTable(true);
@@ -780,21 +782,23 @@ export function MovingFuelView() {
       const startStamp = tableStartDateTime ? tableStartDateTime.replace(':', '-') : 'start';
       const endStamp = tableEndDateTime ? tableEndDateTime.replace(':', '-') : 'end';
       const lines: string[] = [
-        `Time Period,${escapeCsvCell(tablePeriodDisplayLabel)}`,
-        `From,${escapeCsvCell(tableStartDateTime || 'Start')}`,
-        `To,${escapeCsvCell(tableEndDateTime || 'End')}`,
-        `Vehicle Group,${escapeCsvCell(tableGroup === 'all' ? 'All Groups' : tableGroup)}`,
-        `Selected Vehicle,${escapeCsvCell(tableVehicle === 'all' ? 'All Vehicles' : tableVehicle)}`,
-        `Active Vehicles,${escapeCsvCell(tableActiveVehiclesLabel)}`,
+        `${isAr ? 'الفترة الزمنية' : 'Time Period'},${escapeCsvCell(tablePeriodDisplayLabel)}`,
+        `${isAr ? 'من' : 'From'},${escapeCsvCell(tableStartDateTime || (isAr ? 'البداية' : 'Start'))}`,
+        `${isAr ? 'إلى' : 'To'},${escapeCsvCell(tableEndDateTime || (isAr ? 'النهاية' : 'End'))}`,
+        `${isAr ? 'مجموعة المركبات' : 'Vehicle Group'},${escapeCsvCell(tableGroup === 'all' ? t.common.allGroups : translateFleetGroup(tableGroup, lang))}`,
+        `${isAr ? 'المركبة المحددة' : 'Selected Vehicle'},${escapeCsvCell(tableVehicle === 'all' ? t.common.allVehicles : tableVehicle)}`,
+        `${t.common.activeVehicles},${escapeCsvCell(tableActiveVehiclesLabel)}`,
         '',
-        'Vehicle No.,Fleet Group,Operating Hours,Distance (km),Fuel Rate (km/L),Fuel Rate (L/100km),Refueling Count,Total Refueled (Ltr)',
+        isAr
+          ? 'رقم المركبة,مجموعة الأسطول,ساعات التشغيل,المسافة (كم),معدل الوقود (كم/لتر),معدل الوقود (لتر/100كم),عدد عمليات التزود,إجمالي الوقود المُزوَّد (لتر)'
+          : 'Vehicle No.,Fleet Group,Operating Hours,Distance (km),Fuel Rate (km/L),Fuel Rate (L/100km),Refueling Count,Total Refueled (Ltr)',
       ];
 
       tableRows.forEach((row) => {
         lines.push(
           [
             escapeCsvCell(row.vehicleNo),
-            escapeCsvCell(row.fleetGroup),
+            escapeCsvCell(translateFleetGroup(row.fleetGroup, lang)),
             row.operatingHours,
             row.distance,
             row.efficiency.toFixed(2),
@@ -823,14 +827,14 @@ export function MovingFuelView() {
     () => [
       {
         key: 'vehicleNo',
-        header: 'Vehicle No.',
+        header: t.fuelConsumption.cols.vehicleNo,
         sortable: true,
         render: (val, row) => (
           <div className="flex items-center gap-2">
             <span className="font-mono text-xs font-semibold text-ink">{String(val)}</span>
             {row.isTopPerformer ? (
               <Badge variant="success" size="sm" icon={<Award className="h-3 w-3" />}>
-                Top Efficiency
+                {t.fuelConsumption.topEfficiency}
               </Badge>
             ) : null}
           </div>
@@ -838,7 +842,7 @@ export function MovingFuelView() {
       },
       {
         key: 'fleetGroup',
-        header: 'Fleet Group',
+        header: t.fuelConsumption.cols.fleetGroup,
         sortable: true,
         render: (val) => (
           <Badge variant="neutral" size="sm">
@@ -848,21 +852,21 @@ export function MovingFuelView() {
       },
       {
         key: 'operatingHours',
-        header: 'Operating Hours',
+        header: t.fuelConsumption.cols.operatingHours,
         align: 'right',
         sortable: true,
         render: (val) => `${formatNumber(Number(val))} ${t.common.hrs}`,
       },
       {
         key: 'distance',
-        header: 'Distance (km)',
+        header: t.fuelConsumption.cols.distance,
         align: 'right',
         sortable: true,
         render: (val) => `${formatNumber(Number(val))} ${t.common.km}`,
       },
       {
         key: 'efficiency',
-        header: 'Fuel Rate (km/L)',
+        header: isAr ? 'معدل الوقود (كم/لتر)' : 'Fuel Rate (km/L)',
         align: 'right',
         sortable: true,
         render: (val, row) => (
@@ -879,7 +883,7 @@ export function MovingFuelView() {
       },
       {
         key: 'consumptionPer100km',
-        header: 'Fuel Rate (L/100km)',
+        header: isAr ? 'معدل الوقود (لتر/100كم)' : 'Fuel Rate (L/100km)',
         align: 'right',
         sortable: true,
         render: (val) => (
@@ -890,7 +894,7 @@ export function MovingFuelView() {
       },
       {
         key: 'refuelCount',
-        header: 'Refueling Count',
+        header: isAr ? 'عدد عمليات التزود' : 'Refueling Count',
         align: 'right',
         sortable: true,
         render: (val) => (
@@ -901,7 +905,7 @@ export function MovingFuelView() {
       },
       {
         key: 'totalRefueledLiters',
-        header: 'Total Refueled (Ltr)',
+        header: isAr ? 'إجمالي الوقود المُزوَّد (لتر)' : 'Total Refueled (Ltr)',
         align: 'right',
         sortable: true,
         render: (val) => (
@@ -911,7 +915,7 @@ export function MovingFuelView() {
         ),
       },
     ],
-    [lang, t]
+    [isAr, lang, t]
   );
 
   return (
@@ -919,8 +923,8 @@ export function MovingFuelView() {
       {/* ================= Section 1: Standalone Summary Cards ================= */}
       <div className="space-y-4">
         <ReportControlBar
-          ariaLabel="Summary cards controls"
-          sectionLabel="Summary Cards Controls"
+          ariaLabel={isAr ? 'عناصر تحكم بطاقات الملخص' : 'Summary cards controls'}
+          sectionLabel={isAr ? 'عناصر تحكم بطاقات الملخص' : 'Summary Cards Controls'}
           startDateTime={cardStartDateTime}
           endDateTime={cardEndDateTime}
           onPeriodChange={handleCardPeriodChange}
@@ -949,66 +953,74 @@ export function MovingFuelView() {
         ) : cardsError || !cardData ? (
           <ErrorState
             compact
-            title="Unable to load summary metrics"
-            message={cardsError ?? 'Failed to load fuel consumption summary metrics.'}
+            title={isAr ? 'تعذّر تحميل مؤشرات الملخص' : 'Unable to load summary metrics'}
+            message={cardsError ?? t.common.errorMessage}
             onRetry={refetchCards}
           />
         ) : (
           <section
-            aria-label="Fuel consumption summary metrics"
+            aria-label={isAr ? 'مؤشرات ملخص استهلاك الوقود' : 'Fuel consumption summary metrics'}
             className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
           >
             <MetricCard
-              title="Operating Hours"
+              title={t.fuelConsumption.operatingHours}
               value={`${formatNumber(summaryMetrics.operatingHours)} ${t.common.hrs}`}
-              subtitle="Active driving engine duration across transit routes"
+              subtitle={t.fuelConsumption.operatingHoursSub}
               icon={<Timer className="h-6 w-6" />}
               color="primary"
-              trend={{ value: 4.2, direction: 'up', label: 'utilization' }}
+              trend={{ value: 4.2, direction: 'up', label: t.fuelConsumption.utilization }}
             />
             <MetricCard
-              title="Distance Traveled"
+              title={t.fuelConsumption.distanceTraveled}
               value={`${formatNumber(summaryMetrics.distance)} ${t.common.km}`}
-              subtitle="Total kilometers covered during active transit"
+              subtitle={t.fuelConsumption.distanceTraveledSub}
               icon={<Route className="h-6 w-6" />}
               color="success"
-              trend={{ value: 6.1, direction: 'up', label: 'vs last month' }}
+              trend={{ value: 6.1, direction: 'up', label: t.liveMonitoring.vsLastMonth }}
             />
             <MetricCard
-              title="Fuel Rate (km/L)"
+              title={isAr ? 'معدل الوقود (كم/لتر)' : 'Fuel Rate (km/L)'}
               value={`${summaryMetrics.efficiencyKmPerL.toFixed(2)} ${t.common.kmPerL}`}
-              subtitle="Kilometers traveled per 1 liter of fuel"
+              subtitle={t.fuelConsumption.fuelEfficiencySub}
               icon={<Gauge className="h-6 w-6" />}
               color="info"
-              trend={{ value: 2.4, direction: 'up', label: 'efficiency' }}
+              trend={{ value: 2.4, direction: 'up', label: t.fuelConsumption.efficiencyLabel }}
             />
             <MetricCard
-              title="Fuel Rate (L/100km)"
+              title={isAr ? 'معدل الوقود (لتر/100كم)' : 'Fuel Rate (L/100km)'}
               value={`${summaryMetrics.consumptionLPer100km.toFixed(2)} ${t.common.lPer100km}`}
-              subtitle={`Liters consumed per 100 km (${formatNumber(summaryMetrics.fuel, 1)} ${t.common.ltr} total)`}
+              subtitle={`${t.fuelConsumption.fuelConsumptionSubPrefix} (${formatNumber(summaryMetrics.fuel, 1)} ${t.common.ltr} ${t.fuelConsumption.totalSuffix})`}
               icon={<Fuel className="h-6 w-6" />}
               color="warning"
-              trend={{ value: -1.8, direction: 'down', label: 'per 100km' }}
+              trend={{ value: -1.8, direction: 'down', label: t.fuelConsumption.per100km }}
             />
             <MetricCard
-              title="Refueling Count"
+              title={isAr ? 'عدد عمليات التزود' : 'Refueling Count'}
               value={`${formatNumber(summaryMetrics.refuelCount, 0)} ${t.common.events}`}
-              subtitle="Total verified refueling stops recorded in selected period"
+              subtitle={
+                isAr
+                  ? 'إجمالي عمليات التزود الموثّقة المسجّلة في الفترة المحددة'
+                  : 'Total verified refueling stops recorded in selected period'
+              }
               icon={<Droplets className="h-6 w-6" />}
               color="navy"
-              trend={{ value: 3.1, direction: 'up', label: 'refuels' }}
+              trend={{ value: 3.1, direction: 'up', label: isAr ? 'التزود' : 'refuels' }}
             />
             <MetricCard
-              title="Total Refueled"
+              title={isAr ? 'إجمالي الوقود المُزوَّد' : 'Total Refueled'}
               value={`${formatNumber(summaryMetrics.totalRefueledLiters, 1)} ${t.common.ltr}`}
               subtitle={
                 summaryMetrics.refuelCount > 0
-                  ? `Avg ${formatNumber(summaryMetrics.totalRefueledLiters / summaryMetrics.refuelCount, 1)} ${t.common.ltr} per refuel`
-                  : 'Total fuel volume added across verified refuel events'
+                  ? isAr
+                    ? `المتوسط ${formatNumber(summaryMetrics.totalRefueledLiters / summaryMetrics.refuelCount, 1)} ${t.common.ltr} لكل عملية تزود`
+                    : `Avg ${formatNumber(summaryMetrics.totalRefueledLiters / summaryMetrics.refuelCount, 1)} ${t.common.ltr} per refuel`
+                  : isAr
+                    ? 'إجمالي كمية الوقود المضافة عبر عمليات التزود الموثّقة'
+                    : 'Total fuel volume added across verified refuel events'
               }
               icon={<Fuel className="h-6 w-6" />}
               color="success"
-              trend={{ value: 2.9, direction: 'up', label: 'volume' }}
+              trend={{ value: 2.9, direction: 'up', label: isAr ? 'الكمية' : 'volume' }}
             />
           </section>
         )}
@@ -1017,8 +1029,8 @@ export function MovingFuelView() {
       {/* ================= Section 2: Standalone Trend Figures ================= */}
       <div className="space-y-4">
         <ReportControlBar
-          ariaLabel="Trend figures controls"
-          sectionLabel="Trend Figures Controls"
+          ariaLabel={isAr ? 'عناصر تحكم الرسوم البيانية للاتجاهات' : 'Trend figures controls'}
+          sectionLabel={isAr ? 'عناصر تحكم الرسوم البيانية للاتجاهات' : 'Trend Figures Controls'}
           startDateTime={chartStartDateTime}
           endDateTime={chartEndDateTime}
           onPeriodChange={handleChartPeriodChange}
@@ -1038,17 +1050,21 @@ export function MovingFuelView() {
         {chartsError ? (
           <ErrorState
             compact
-            title="Unable to load trend figures"
+            title={isAr ? 'تعذّر تحميل الرسوم البيانية للاتجاهات' : 'Unable to load trend figures'}
             message={chartsError}
             onRetry={refetchCharts}
           />
         ) : (
           <section
-            aria-label="Operating hours, distance traveled, fuel rate, refueling count, and total refueled trend figures"
+            aria-label={
+              isAr
+                ? 'الرسوم البيانية لساعات التشغيل والمسافة ومعدل الوقود وعدد عمليات التزود وإجمالي الوقود المُزوَّد'
+                : 'Operating hours, distance traveled, fuel rate, refueling count, and total refueled trend figures'
+            }
             className="grid grid-cols-1 gap-6 lg:grid-cols-2"
           >
             <AreaChart
-              title="Operating Hours"
+              title={t.fuelConsumption.operatingHours}
               subtitle={chartScopeSubtitle}
               data={chartTrendSeries.operatingHours}
               color="#2A7EBD"
@@ -1057,7 +1073,7 @@ export function MovingFuelView() {
               loading={chartsLoading}
             />
             <AreaChart
-              title="Distance Traveled"
+              title={t.fuelConsumption.distanceTraveled}
               subtitle={chartScopeSubtitle}
               data={chartTrendSeries.distanceTraveled}
               color="#48B0B8"
@@ -1066,7 +1082,7 @@ export function MovingFuelView() {
               loading={chartsLoading}
             />
             <AreaChart
-              title="Fuel Rate (km/L)"
+              title={isAr ? 'معدل الوقود (كم/لتر)' : 'Fuel Rate (km/L)'}
               subtitle={chartScopeSubtitle}
               data={chartTrendSeries.fuelRateKmPerL}
               color="#329BCF"
@@ -1075,7 +1091,7 @@ export function MovingFuelView() {
               loading={chartsLoading}
             />
             <AreaChart
-              title="Fuel Rate (L/100km)"
+              title={isAr ? 'معدل الوقود (لتر/100كم)' : 'Fuel Rate (L/100km)'}
               subtitle={chartScopeSubtitle}
               data={chartTrendSeries.fuelRateLPer100km}
               color="#C98A1B"
@@ -1084,7 +1100,7 @@ export function MovingFuelView() {
               loading={chartsLoading}
             />
             <AreaChart
-              title="Refueling Count"
+              title={isAr ? 'عدد عمليات التزود' : 'Refueling Count'}
               subtitle={chartScopeSubtitle}
               data={chartTrendSeries.refuelCount}
               color="#283A88"
@@ -1093,7 +1109,7 @@ export function MovingFuelView() {
               loading={chartsLoading}
             />
             <AreaChart
-              title="Total Refueled"
+              title={isAr ? 'إجمالي الوقود المُزوَّد' : 'Total Refueled'}
               subtitle={chartScopeSubtitle}
               data={chartTrendSeries.totalRefueledLiters}
               color="#1E6A4C"
@@ -1108,8 +1124,8 @@ export function MovingFuelView() {
       {/* ================= Section 3: Standalone Vehicle Breakdown Table ================= */}
       <div className="space-y-4">
         <ReportControlBar
-          ariaLabel="Vehicle table controls"
-          sectionLabel="Vehicle Table Controls"
+          ariaLabel={isAr ? 'عناصر تحكم جدول المركبات' : 'Vehicle table controls'}
+          sectionLabel={isAr ? 'عناصر تحكم جدول المركبات' : 'Vehicle Table Controls'}
           startDateTime={tableStartDateTime}
           endDateTime={tableEndDateTime}
           onPeriodChange={handleTablePeriodChange}
@@ -1135,7 +1151,7 @@ export function MovingFuelView() {
         {tableError ? (
           <ErrorState
             compact
-            title="Unable to load vehicle breakdown table"
+            title={isAr ? 'تعذّر تحميل جدول تفصيل المركبات' : 'Unable to load vehicle breakdown table'}
             message={tableError}
             onRetry={refetchTable}
           />
@@ -1145,7 +1161,7 @@ export function MovingFuelView() {
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2.5">
                   <h3 className="text-base font-semibold leading-snug text-ink">
-                    Vehicle-wise Fuel Consumption &amp; Rate
+                    {t.fuelConsumption.tableTitle}
                   </h3>
                   <Badge variant="info" size="md" icon={<CalendarClock className="h-3.5 w-3.5" />}>
                     {tablePeriodDisplayLabel}
@@ -1153,19 +1169,21 @@ export function MovingFuelView() {
                 </div>
                 <p className="mt-0.5 text-xs text-ink-muted">
                   {tableVehicle !== 'all'
-                    ? `Showing detailed consumption metrics for ${tableVehicle}.`
+                    ? `${t.fuelConsumption.tableSubVehicle} ${tableVehicle}`
                     : tableGroup !== 'all'
-                      ? `Showing ${tableRows.length} vehicles in ${translateFleetGroup(tableGroup, lang)}.`
-                      : 'Top 3 highest-efficiency vehicles are highlighted in green.'}
+                      ? isAr
+                        ? `عرض ${tableRows.length} مركبة في ${translateFleetGroup(tableGroup, lang)}.`
+                        : `Showing ${tableRows.length} vehicles in ${translateFleetGroup(tableGroup, lang)}.`
+                      : t.fuelConsumption.tableSubDefault}
                 </p>
               </div>
               <div className="flex shrink-0 flex-wrap items-center gap-3">
                 <Badge variant="success" dot>
-                  Top 3 Highlighted
+                  {t.fuelConsumption.top3Highlighted}
                 </Badge>
                 <Input
-                  aria-label="Search vehicles"
-                  placeholder="Search vehicle or group..."
+                  aria-label={t.fuelConsumption.searchPlaceholder}
+                  placeholder={t.fuelConsumption.searchPlaceholder}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   leftIcon={<Search className="h-4 w-4" />}
@@ -1184,8 +1202,8 @@ export function MovingFuelView() {
                   rowClassName={(row) =>
                     row.isTopPerformer ? 'bg-success-light/35 hover:bg-success-light/55' : ''
                   }
-                  caption={`Vehicle-level operating hours, distance, fuel rate (km/L), fuel rate (L/100km), refueling count, and total refueled for ${tablePeriodDisplayLabel}`}
-                  emptyMessage="No vehicles match your current selection."
+                  caption={`${t.fuelConsumption.tableTitle} — ${tablePeriodDisplayLabel}`}
+                  emptyMessage={t.fuelConsumption.emptyMessage}
                 />
               )}
             </Card.Body>

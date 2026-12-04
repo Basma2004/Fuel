@@ -17,7 +17,8 @@
     "unitPriceEgp": 15.5,
     "totalCostEgp": 3100,
     "receiptRef": "RCP-531-001",
-    "resolutionStatus": "unresolved"
+    "resolutionStatus": "unresolved",
+    "linkedAlertId": "ALT-1003"
   },
   {
     "id": "RFL-2025-0531-02",
@@ -57,7 +58,8 @@
     "unitPriceEgp": 15.5,
     "totalCostEgp": 1628,
     "receiptRef": "RCP-531-003",
-    "resolutionStatus": "investigating"
+    "resolutionStatus": "investigating",
+    "linkedAlertId": "ALT-1043"
   },
   {
     "id": "RFL-2025-0530-01",
@@ -97,7 +99,8 @@
     "unitPriceEgp": 15.25,
     "totalCostEgp": 1281,
     "receiptRef": "RCP-530-002",
-    "resolutionStatus": "resolved"
+    "resolutionStatus": "resolved",
+    "linkedAlertId": "ALT-1007"
   },
   {
     "id": "RFL-2025-0530-03",
@@ -117,7 +120,8 @@
     "unitPriceEgp": 15.5,
     "totalCostEgp": 1705,
     "receiptRef": "RCP-530-003",
-    "resolutionStatus": "unresolved"
+    "resolutionStatus": "unresolved",
+    "linkedAlertId": "ALT-1044"
   },
   {
     "id": "RFL-2025-0529-01",
@@ -137,7 +141,8 @@
     "unitPriceEgp": 15.5,
     "totalCostEgp": 3410,
     "receiptRef": "RCP-529-001",
-    "resolutionStatus": "resolved"
+    "resolutionStatus": "resolved",
+    "linkedAlertId": "ALT-1026"
   },
   {
     "id": "RFL-2025-0529-02",
@@ -177,7 +182,8 @@
     "unitPriceEgp": 15.5,
     "totalCostEgp": 3565,
     "receiptRef": "RCP-528-001",
-    "resolutionStatus": "resolved"
+    "resolutionStatus": "resolved",
+    "linkedAlertId": "ALT-1022"
   },
   {
     "id": "RFL-2025-0528-02",
@@ -197,7 +203,8 @@
     "unitPriceEgp": 15.25,
     "totalCostEgp": 1098,
     "receiptRef": "RCP-528-002",
-    "resolutionStatus": "resolved"
+    "resolutionStatus": "resolved",
+    "linkedAlertId": "ALT-1011"
   },
   {
     "id": "RFL-2025-0527-01",
@@ -217,7 +224,8 @@
     "unitPriceEgp": 15.5,
     "totalCostEgp": 3410,
     "receiptRef": "RCP-527-001",
-    "resolutionStatus": "resolved"
+    "resolutionStatus": "resolved",
+    "linkedAlertId": "ALT-1029"
   },
   {
     "id": "RFL-2025-0526-01",
@@ -277,7 +285,8 @@
     "unitPriceEgp": 15.25,
     "totalCostEgp": 991,
     "receiptRef": "RCP-524-001",
-    "resolutionStatus": "resolved"
+    "resolutionStatus": "resolved",
+    "linkedAlertId": "ALT-1015"
   },
   {
     "id": "RFL-2025-0522-01",
@@ -337,7 +346,8 @@
     "unitPriceEgp": 15.25,
     "totalCostEgp": 885,
     "receiptRef": "RCP-515-001",
-    "resolutionStatus": "resolved"
+    "resolutionStatus": "resolved",
+    "linkedAlertId": "ALT-1018"
   },
   {
     "id": "RFL-2025-0510-01",

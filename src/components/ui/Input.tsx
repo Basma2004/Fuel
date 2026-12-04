@@ -41,7 +41,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
           <label htmlFor={inputId} className="text-sm font-medium text-gray-700">
             {label}
             {required ? (
-              <span className="ml-0.5 text-danger" aria-hidden="true">
+              <span className="ms-0.5 text-danger" aria-hidden="true">
                 *
               </span>
             ) : null}

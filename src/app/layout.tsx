@@ -34,7 +34,7 @@ export const metadata: Metadata = {
   title: 'Fox Company — Fuel Analytics Dashboard',
   description: 'Fox Company — fleet fuel analytics, reporting, and real-time monitoring platform',
   icons: {
-    icon: '/api/brand/fox-logo',
+    icon: '/live-monitoring-dashboard/fox-logo.png',
   },
 };
 

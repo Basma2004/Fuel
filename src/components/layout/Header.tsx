@@ -14,7 +14,9 @@ export function Header() {
   const pathname = usePathname() ?? '/';
   const mobileSidebarOpen = useAppStore((s) => s.mobileSidebarOpen);
   const toggleMobileSidebar = useAppStore((s) => s.toggleMobileSidebar);
+  const unreadAlertsCount = useAppStore((s) => s.sectionNotifications.alerts);
   const { lang, setLanguage, t } = useTranslation();
+  const isAr = lang === 'ar';
 
   const pageTitle = getNavLabelByPath(pathname, lang);
 
@@ -39,7 +41,7 @@ export function Header() {
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/api/brand/fox-logo"
+            src="/live-monitoring-dashboard/fox-logo.png"
             alt={t.brand.name}
             className="h-full w-full object-contain"
           />
@@ -89,21 +91,33 @@ export function Header() {
 
         <Link
           href={ROUTES.ALERTS}
-          aria-label={t.brand.viewAlerts}
+          aria-label={
+            unreadAlertsCount > 0
+              ? `${t.brand.viewAlerts} (${
+                  isAr
+                    ? `${unreadAlertsCount} غير مقروءة`
+                    : `${unreadAlertsCount} unread`
+                })`
+              : t.brand.viewAlerts
+          }
           className="relative inline-flex h-9 w-9 items-center justify-center rounded-xl text-ink-muted transition-colors hover:bg-mist hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean"
         >
           <Bell className="h-5 w-5" aria-hidden="true" />
-          <span
-            aria-hidden="true"
-            className="absolute end-2 top-2 h-2 w-2 rounded-full bg-danger ring-2 ring-white"
-          />
+          {unreadAlertsCount > 0 ? (
+            <span
+              aria-hidden="true"
+              className="absolute -end-0.5 -top-0.5 flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-danger px-1 text-[10px] font-bold leading-none text-white ring-2 ring-white"
+            >
+              {unreadAlertsCount > 99 ? '99+' : unreadAlertsCount}
+            </span>
+          ) : null}
         </Link>
 
         <div className="flex items-center gap-2.5 border-s border-line ps-3">
           <div className="flex h-9 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-line/70 bg-white px-1 py-0.5 shadow-sm">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src="/api/brand/fox-logo"
+              src="/live-monitoring-dashboard/fox-logo.png"
               alt={t.brand.name}
               className="h-full w-full object-contain"
             />

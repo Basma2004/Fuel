@@ -2,7 +2,17 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { format, isValid, parseISO } from 'date-fns';
-import { AlertTriangle, Calendar, Clock, Receipt, RotateCcw, Search } from 'lucide-react';
+import {
+  AlertTriangle,
+  Calendar,
+  Check,
+  Clock,
+  Download,
+  FileJson,
+  Receipt,
+  RotateCcw,
+  Search,
+} from 'lucide-react';
 import {
   Badge,
   Button,
@@ -13,9 +23,17 @@ import {
   Select,
   Skeleton,
   type DataTableColumn,
+  type SelectOption,
 } from '@/components/ui';
+import { useTranslation } from '@/components/providers/LanguageProvider';
 import { useExport, type ExportColumn } from '@/hooks/useExport';
 import { useSimulatedFetch } from '@/hooks/useSimulatedFetch';
+import {
+  localizeDateString,
+  translateFleetGroup,
+  translateGroupOption,
+  type Language,
+} from '@/lib/i18n';
 import { formatEgp, formatNumber } from '@/lib/utils';
 import { api } from '@/services/api';
 import type { DailyReportRow } from '@/types';
@@ -25,60 +43,255 @@ import { ReportFiguresGrid, type ReportFiguresSeries } from './ReportFiguresGrid
 
 const PAGE_SIZE = 15;
 
-const VEHICLE_GROUP_OPTIONS = [
-  { value: 'all', label: 'All Vehicle Groups' },
-  { value: 'Heavy Vehicles', label: 'Heavy Vehicles' },
-  { value: 'Light Vehicles', label: 'Light Vehicles' },
-  { value: 'Group A', label: 'Group A' },
-  { value: 'Group B', label: 'Group B' },
-];
+const VEHICLE_GROUP_VALUES = [
+  'all',
+  'Heavy Vehicles',
+  'Light Vehicles',
+  'Group A',
+  'Group B',
+] as const;
 
-function formatReportDate(isoDate: string): string {
+function formatReportDate(isoDate: string, lang: Language): string {
   try {
     const parsed = parseISO(isoDate);
     if (!isValid(parsed)) return isoDate;
-    return format(parsed, 'MMM dd, yyyy');
+    return localizeDateString(format(parsed, 'MMM dd, yyyy'), lang);
   } catch {
     return isoDate;
   }
 }
 
-const EXPORT_COLUMNS: ExportColumn<DailyReportRow>[] = [
-  { key: 'tripId', header: 'Trip ID' },
-  { key: 'date', header: 'Day' },
-  { key: 'startTime', header: 'Start Time' },
-  { key: 'endTime', header: 'End Time' },
-  { key: 'name', header: 'Vehicle' },
-  { key: 'fleetGroup', header: 'Vehicle Group' },
-  {
-    key: 'operatingHours',
-    header: 'Operating Hours (hrs)',
-    format: (val) => Number(val).toFixed(1),
-  },
-  { key: 'totalDistance', header: 'Total Distance (km)' },
-  {
-    key: 'fuelRateKmPerL',
-    header: 'Fuel Rate (km/L)',
-    format: (val) => Number(val).toFixed(2),
-  },
-  { key: 'refuelCount', header: 'Refueling Count' },
-  {
-    key: 'totalRefueledLiters',
-    header: 'Total Refueled Amount (Liters)',
-    format: (val) => Number(val).toFixed(1),
-  },
-  {
-    key: 'leakedLiters',
-    header: 'Fuel Leak (Liters)',
-    format: (val) => Number(val).toFixed(1),
-  },
-  { key: 'leakEvents', header: 'Fuel Leak Events' },
-  { key: 'totalRefuelCostEgp', header: 'Total Refuel Cost (EGP)' },
-  { key: 'totalLeakCostEgp', header: 'Total Leak Cost (EGP)' },
-  { key: 'invoiceRef', header: 'Invoice Ref' },
-];
+function filterDailyRows(
+  rows: DailyReportRow[],
+  selectedDay: string,
+  selectedGroup: string,
+  selectedVehicle: string,
+  searchQuery: string
+): DailyReportRow[] {
+  const q = searchQuery.trim().toLowerCase();
+  return rows.filter((row) => {
+    if (selectedDay && row.date !== selectedDay) return false;
+    if (selectedGroup !== 'all' && row.fleetGroup !== selectedGroup) return false;
+    if (selectedVehicle !== 'all' && row.name !== selectedVehicle) return false;
+    if (q) {
+      const matchesTrip = row.tripId.toLowerCase().includes(q);
+      const matchesName = row.name.toLowerCase().includes(q);
+      const matchesGroup = row.fleetGroup.toLowerCase().includes(q);
+      const matchesDevice = row.deviceId.toLowerCase().includes(q);
+      const matchesInvoice = row.invoiceRef.toLowerCase().includes(q);
+      if (
+        !matchesTrip &&
+        !matchesName &&
+        !matchesGroup &&
+        !matchesDevice &&
+        !matchesInvoice
+      ) {
+        return false;
+      }
+    }
+    return true;
+  });
+}
+
+function buildDailyVehicleOptions(
+  rows: DailyReportRow[],
+  selectedGroup: string,
+  allVehiclesLabel: string,
+  allInGroupLabel: string,
+  lang: Language
+): SelectOption[] {
+  const pool =
+    selectedGroup === 'all'
+      ? rows
+      : rows.filter((row) => row.fleetGroup === selectedGroup);
+  const names = Array.from(new Set(pool.map((row) => row.name))).sort();
+  return [
+    {
+      value: 'all',
+      label:
+        selectedGroup === 'all'
+          ? allVehiclesLabel
+          : `${allInGroupLabel} ${translateFleetGroup(selectedGroup, lang)}`,
+    },
+    ...names.map((name) => ({ value: name, label: name })),
+  ];
+}
+
+interface DailyFilterExportBarProps {
+  sectionLabel: string;
+  ariaLabel: string;
+  selectedDay: string;
+  onDayChange: (day: string) => void;
+  selectedGroup: string;
+  onGroupChange: (group: string) => void;
+  groupOptions: SelectOption[];
+  selectedVehicle: string;
+  onVehicleChange: (vehicle: string) => void;
+  vehicleOptions: SelectOption[];
+  searchQuery: string;
+  onSearchChange: (q: string) => void;
+  hasActiveScope: boolean;
+  onReset: () => void;
+  onExportCSV: () => void;
+  onExportJSON: () => void;
+  exporting: boolean;
+  exportedFormat: 'csv' | 'json' | null;
+  exportDisabled: boolean;
+  isAr: boolean;
+  resetLabel: string;
+  jsonSavedLabel: string;
+  exportedCsvLabel: string;
+  flexibleExportLabel: string;
+}
+
+function DailyFilterExportBar({
+  sectionLabel,
+  ariaLabel,
+  selectedDay,
+  onDayChange,
+  selectedGroup,
+  onGroupChange,
+  groupOptions,
+  selectedVehicle,
+  onVehicleChange,
+  vehicleOptions,
+  searchQuery,
+  onSearchChange,
+  hasActiveScope,
+  onReset,
+  onExportCSV,
+  onExportJSON,
+  exporting,
+  exportedFormat,
+  exportDisabled,
+  isAr,
+  resetLabel,
+  jsonSavedLabel,
+  exportedCsvLabel,
+  flexibleExportLabel,
+}: DailyFilterExportBarProps) {
+  return (
+    <section
+      aria-label={ariaLabel}
+      className="space-y-3 rounded-card border border-line/80 bg-white p-4 shadow-card"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
+          {sectionLabel}
+        </span>
+      </div>
+
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="inline-flex h-10 items-center gap-2 rounded-xl border border-line bg-white px-3 text-sm font-medium text-ink shadow-sm transition-colors hover:border-slate focus-within:border-ocean focus-within:ring-2 focus-within:ring-ocean/20">
+            <Calendar className="h-4 w-4 shrink-0 text-ocean-strong" aria-hidden="true" />
+            <span className="sr-only">{isAr ? 'تصفية حسب اليوم' : 'Filter by Day'}</span>
+            <input
+              type="date"
+              aria-label={isAr ? 'تصفية حسب اليوم' : 'Filter by Day'}
+              value={selectedDay}
+              onChange={(e) => onDayChange(e.target.value)}
+              className="bg-transparent text-sm font-medium text-ink focus:outline-none"
+            />
+          </label>
+
+          <Select
+            aria-label={isAr ? 'تصفية حسب مجموعة المركبات' : 'Filter by vehicle group'}
+            value={selectedGroup}
+            onChange={(e) => onGroupChange(e.target.value)}
+            options={groupOptions}
+            wrapperClassName="w-full sm:w-48"
+          />
+
+          <Select
+            aria-label={isAr ? 'تصفية حسب مركبة محددة' : 'Filter by specific vehicle'}
+            value={selectedVehicle}
+            onChange={(e) => onVehicleChange(e.target.value)}
+            options={vehicleOptions}
+            wrapperClassName="w-full sm:w-44"
+          />
+
+          <Input
+            aria-label={isAr ? 'بحث في الرحلات اليومية' : 'Search daily trips'}
+            placeholder={
+              isAr
+                ? 'ابحث برقم الرحلة أو المركبة أو الفاتورة...'
+                : 'Search trip ID, vehicle, invoice...'
+            }
+            value={searchQuery}
+            onChange={(e) => onSearchChange(e.target.value)}
+            leftIcon={<Search className="h-4 w-4" />}
+            wrapperClassName="w-full sm:w-56"
+          />
+
+          {hasActiveScope ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={onReset}
+              leftIcon={<RotateCcw className="h-3.5 w-3.5" />}
+            >
+              {resetLabel}
+            </Button>
+          ) : null}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="secondary"
+            size="md"
+            disabled={exportDisabled || exporting}
+            onClick={onExportJSON}
+            leftIcon={
+              exportedFormat === 'json' ? (
+                <Check className="h-4 w-4 text-success-dark" />
+              ) : (
+                <FileJson className="h-4 w-4" />
+              )
+            }
+          >
+            {exportedFormat === 'json' ? jsonSavedLabel : 'JSON'}
+          </Button>
+
+          <Button
+            variant="primary"
+            size="md"
+            loading={exporting}
+            disabled={exportDisabled}
+            onClick={onExportCSV}
+            leftIcon={
+              exportedFormat === 'csv' ? (
+                <Check className="h-4 w-4" />
+              ) : (
+                <Download className="h-4 w-4" />
+              )
+            }
+          >
+            {exportedFormat === 'csv' ? exportedCsvLabel : flexibleExportLabel}
+          </Button>
+        </div>
+      </div>
+    </section>
+  );
+}
 
 export function DailyReportView() {
+  const { lang, t } = useTranslation();
+  const isAr = lang === 'ar';
+
+  // ---- Independent filter state: Summary Cards ----
+  const [cardDay, setCardDay] = useState('2025-05-31');
+  const [cardGroup, setCardGroup] = useState('all');
+  const [cardVehicle, setCardVehicle] = useState('all');
+  const [cardSearch, setCardSearch] = useState('');
+
+  // ---- Independent filter state: Figures ----
+  const [figureDay, setFigureDay] = useState('2025-05-31');
+  const [figureGroup, setFigureGroup] = useState('all');
+  const [figureVehicle, setFigureVehicle] = useState('all');
+  const [figureSearch, setFigureSearch] = useState('');
+
+  // ---- Independent filter state: Table ----
   const [selectedDay, setSelectedDay] = useState('2025-05-31');
   const [selectedGroup, setSelectedGroup] = useState('all');
   const [selectedVehicle, setSelectedVehicle] = useState('all');
@@ -87,49 +300,116 @@ export function DailyReportView() {
 
   const { data, loading, error, refetch } = useSimulatedFetch(() => api.getDailyReport(), []);
 
-  const dayTrips = useMemo(() => {
-    return (data ?? []).filter((row) => !selectedDay || row.date === selectedDay);
-  }, [data, selectedDay]);
+  const allRows = useMemo(() => data ?? [], [data]);
 
-  const vehicleOptions = useMemo(() => {
-    const pool =
-      selectedGroup === 'all'
-        ? (data ?? [])
-        : (data ?? []).filter((row) => row.fleetGroup === selectedGroup);
-    const names = Array.from(new Set(pool.map((row) => row.name))).sort();
-    return [
+  const vehicleGroupOptions = useMemo(
+    () =>
+      VEHICLE_GROUP_VALUES.map((value) => ({
+        value,
+        label: translateGroupOption(value, lang),
+      })),
+    [lang]
+  );
+
+  const exportColumns = useMemo<ExportColumn<DailyReportRow>[]>(
+    () => [
+      { key: 'tripId', header: isAr ? 'رقم الرحلة' : 'Trip ID' },
+      { key: 'date', header: isAr ? 'اليوم' : 'Day' },
+      { key: 'startTime', header: isAr ? 'وقت البداية' : 'Start Time' },
+      { key: 'endTime', header: isAr ? 'وقت النهاية' : 'End Time' },
+      { key: 'name', header: isAr ? 'المركبة' : 'Vehicle' },
       {
-        value: 'all',
-        label: selectedGroup === 'all' ? 'All Vehicles' : `All in ${selectedGroup}`,
+        key: 'fleetGroup',
+        header: isAr ? 'مجموعة المركبات' : 'Vehicle Group',
+        format: (val) => translateFleetGroup(String(val), lang),
       },
-      ...names.map((name) => ({ value: name, label: name })),
-    ];
-  }, [data, selectedGroup]);
+      {
+        key: 'operatingHours',
+        header: isAr ? 'ساعات التشغيل' : 'Operating Hours (hrs)',
+        format: (val) => Number(val).toFixed(1),
+      },
+      { key: 'totalDistance', header: isAr ? 'إجمالي المسافة (كم)' : 'Total Distance (km)' },
+      {
+        key: 'fuelRateKmPerL',
+        header: isAr ? 'معدل الوقود (كم/لتر)' : 'Fuel Rate (km/L)',
+        format: (val) => Number(val).toFixed(2),
+      },
+      { key: 'refuelCount', header: isAr ? 'عدد عمليات التزود' : 'Refueling Count' },
+      {
+        key: 'totalRefueledLiters',
+        header: isAr ? 'إجمالي الوقود المُزوَّد (لتر)' : 'Total Refueled Amount (Liters)',
+        format: (val) => Number(val).toFixed(1),
+      },
+      {
+        key: 'leakedLiters',
+        header: isAr ? 'تسريب الوقود (لتر)' : 'Fuel Leak (Liters)',
+        format: (val) => Number(val).toFixed(1),
+      },
+      { key: 'leakEvents', header: isAr ? 'حالات التسريب' : 'Fuel Leak Events' },
+      {
+        key: 'totalRefuelCostEgp',
+        header: isAr ? 'إجمالي تكلفة التزود (ج.م)' : 'Total Refuel Cost (EGP)',
+      },
+      {
+        key: 'totalLeakCostEgp',
+        header: isAr ? 'إجمالي تكلفة التسريب (ج.م)' : 'Total Leak Cost (EGP)',
+      },
+      { key: 'invoiceRef', header: isAr ? 'مرجع الفاتورة' : 'Invoice Ref' },
+    ],
+    [isAr, lang]
+  );
 
-  const filteredRows = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return dayTrips.filter((row) => {
-      if (selectedGroup !== 'all' && row.fleetGroup !== selectedGroup) return false;
-      if (selectedVehicle !== 'all' && row.name !== selectedVehicle) return false;
-      if (q) {
-        const matchesTrip = row.tripId.toLowerCase().includes(q);
-        const matchesName = row.name.toLowerCase().includes(q);
-        const matchesGroup = row.fleetGroup.toLowerCase().includes(q);
-        const matchesDevice = row.deviceId.toLowerCase().includes(q);
-        const matchesInvoice = row.invoiceRef.toLowerCase().includes(q);
-        if (
-          !matchesTrip &&
-          !matchesName &&
-          !matchesGroup &&
-          !matchesDevice &&
-          !matchesInvoice
-        ) {
-          return false;
-        }
-      }
-      return true;
-    });
-  }, [dayTrips, selectedGroup, selectedVehicle, searchQuery]);
+  // ---- Derived rows & vehicle options per section ----
+  const cardVehicleOptions = useMemo(
+    () =>
+      buildDailyVehicleOptions(
+        allRows,
+        cardGroup,
+        t.common.allVehicles,
+        t.common.allInGroup,
+        lang
+      ),
+    [allRows, cardGroup, lang, t]
+  );
+
+  const cardFilteredRows = useMemo(
+    () => filterDailyRows(allRows, cardDay, cardGroup, cardVehicle, cardSearch),
+    [allRows, cardDay, cardGroup, cardVehicle, cardSearch]
+  );
+
+  const figureVehicleOptions = useMemo(
+    () =>
+      buildDailyVehicleOptions(
+        allRows,
+        figureGroup,
+        t.common.allVehicles,
+        t.common.allInGroup,
+        lang
+      ),
+    [allRows, figureGroup, lang, t]
+  );
+
+  const figureFilteredRows = useMemo(
+    () => filterDailyRows(allRows, figureDay, figureGroup, figureVehicle, figureSearch),
+    [allRows, figureDay, figureGroup, figureVehicle, figureSearch]
+  );
+
+  const vehicleOptions = useMemo(
+    () =>
+      buildDailyVehicleOptions(
+        allRows,
+        selectedGroup,
+        t.common.allVehicles,
+        t.common.allInGroup,
+        lang
+      ),
+    [allRows, selectedGroup, lang, t]
+  );
+
+  const filteredRows = useMemo(
+    () => filterDailyRows(allRows, selectedDay, selectedGroup, selectedVehicle, searchQuery),
+    [allRows, selectedDay, selectedGroup, selectedVehicle, searchQuery]
+  );
 
   useEffect(() => {
     setCurrentPage(1);
@@ -142,7 +422,7 @@ export function DailyReportView() {
   }, [filteredRows, currentPage]);
 
   const summaryMetrics = useMemo(() => {
-    const totals = filteredRows.reduce(
+    const totals = cardFilteredRows.reduce(
       (acc, row) => ({
         operatingHours: acc.operatingHours + row.operatingHours,
         totalDistance: acc.totalDistance + row.totalDistance,
@@ -183,7 +463,7 @@ export function DailyReportView() {
       totalRefuelCostEgp: totals.totalRefuelCostEgp,
       totalLeakCostEgp: totals.totalLeakCostEgp,
     };
-  }, [filteredRows]);
+  }, [cardFilteredRows]);
 
   const figuresSeries = useMemo<ReportFiguresSeries>(() => {
     const bySlot = new Map<
@@ -200,7 +480,7 @@ export function DailyReportView() {
       }
     >();
 
-    for (const row of filteredRows) {
+    for (const row of figureFilteredRows) {
       const slot = `${row.date}T${row.startTime}`;
       const cur = bySlot.get(slot) ?? {
         operatingHours: 0,
@@ -256,23 +536,57 @@ export function DailyReportView() {
         value: Math.round(v.totalLeakCostEgp),
       })),
     };
-  }, [filteredRows]);
+  }, [figureFilteredRows]);
 
   const figuresSubtitle = useMemo(() => {
     const scope =
-      selectedVehicle !== 'all'
-        ? selectedVehicle
-        : selectedGroup !== 'all'
-          ? selectedGroup
-          : 'All Vehicles';
-    return `${scope} · ${formatReportDate(selectedDay)}`;
-  }, [selectedVehicle, selectedGroup, selectedDay]);
+      figureVehicle !== 'all'
+        ? figureVehicle
+        : figureGroup !== 'all'
+          ? translateFleetGroup(figureGroup, lang)
+          : t.common.allVehicles;
+    return `${scope} · ${formatReportDate(figureDay, lang)}`;
+  }, [figureVehicle, figureGroup, figureDay, lang, t]);
+
+  const cardsExport = useExport(
+    cardFilteredRows,
+    `daily-cards-fuel-report-${cardDay || 'day'}.csv`,
+    exportColumns
+  );
+
+  const figuresExport = useExport(
+    figureFilteredRows,
+    `daily-figures-fuel-report-${figureDay || 'day'}.csv`,
+    exportColumns
+  );
 
   const { exportCSV, exportJSON, exporting, exportedFormat } = useExport(
     filteredRows,
     `daily-trips-fuel-report-${selectedDay || 'day'}.csv`,
-    EXPORT_COLUMNS
+    exportColumns
   );
+
+  const handleCardGroupChange = (group: string) => {
+    setCardGroup(group);
+    setCardVehicle('all');
+  };
+
+  const handleResetCardFilters = () => {
+    setCardGroup('all');
+    setCardVehicle('all');
+    setCardSearch('');
+  };
+
+  const handleFigureGroupChange = (group: string) => {
+    setFigureGroup(group);
+    setFigureVehicle('all');
+  };
+
+  const handleResetFigureFilters = () => {
+    setFigureGroup('all');
+    setFigureVehicle('all');
+    setFigureSearch('');
+  };
 
   const handleGroupChange = (group: string) => {
     setSelectedGroup(group);
@@ -285,6 +599,10 @@ export function DailyReportView() {
     setSearchQuery('');
   };
 
+  const hasActiveCardScope =
+    cardGroup !== 'all' || cardVehicle !== 'all' || cardSearch.trim() !== '';
+  const hasActiveFigureScope =
+    figureGroup !== 'all' || figureVehicle !== 'all' || figureSearch.trim() !== '';
   const hasActiveScope =
     selectedGroup !== 'all' || selectedVehicle !== 'all' || searchQuery.trim() !== '';
 
@@ -292,7 +610,7 @@ export function DailyReportView() {
     () => [
       {
         key: 'tripId',
-        header: 'Trip',
+        header: isAr ? 'الرحلة' : 'Trip',
         sortable: true,
         render: (val, row) => (
           <div>
@@ -310,7 +628,7 @@ export function DailyReportView() {
       },
       {
         key: 'name',
-        header: 'Vehicle',
+        header: isAr ? 'المركبة' : 'Vehicle',
         sortable: true,
         render: (val) => (
           <span className="font-mono text-xs font-semibold text-ink">{String(val)}</span>
@@ -318,56 +636,56 @@ export function DailyReportView() {
       },
       {
         key: 'fleetGroup',
-        header: 'Vehicle Group',
+        header: isAr ? 'مجموعة المركبات' : 'Vehicle Group',
         sortable: true,
         render: (val) => (
           <Badge variant="neutral" size="sm">
-            {String(val)}
+            {translateFleetGroup(String(val), lang)}
           </Badge>
         ),
       },
       {
         key: 'operatingHours',
-        header: 'Operating Hours',
+        header: isAr ? 'ساعات التشغيل' : 'Operating Hours',
         align: 'right',
         sortable: true,
-        render: (val) => `${formatNumber(Number(val), 1)} hrs`,
+        render: (val) => `${formatNumber(Number(val), 1)} ${t.common.hrs}`,
       },
       {
         key: 'totalDistance',
-        header: 'Total Distance (km)',
+        header: isAr ? 'إجمالي المسافة (كم)' : 'Total Distance (km)',
         align: 'right',
         sortable: true,
-        render: (val) => `${formatNumber(Number(val), 0)} km`,
+        render: (val) => `${formatNumber(Number(val), 0)} ${t.common.km}`,
       },
       {
         key: 'fuelRateKmPerL',
-        header: 'Fuel Rate (km/L)',
+        header: isAr ? 'معدل الوقود (كم/لتر)' : 'Fuel Rate (km/L)',
         align: 'right',
         sortable: true,
         render: (val) => (
           <span className="font-semibold text-success-dark">
-            {Number(val).toFixed(2)} km/L
+            {Number(val).toFixed(2)} {t.common.kmPerL}
           </span>
         ),
       },
       {
         key: 'refuelCount',
-        header: 'Refueling Count',
+        header: isAr ? 'عدد عمليات التزود' : 'Refueling Count',
         align: 'right',
         sortable: true,
         render: (val) => formatNumber(Number(val), 0),
       },
       {
         key: 'totalRefueledLiters',
-        header: 'Total Refueled (Ltr)',
+        header: isAr ? 'إجمالي الوقود المُزوَّد (لتر)' : 'Total Refueled (Ltr)',
         align: 'right',
         sortable: true,
-        render: (val) => `${formatNumber(Number(val), 1)} Ltr`,
+        render: (val) => `${formatNumber(Number(val), 1)} ${t.common.ltr}`,
       },
       {
         key: 'leakedLiters',
-        header: 'Fuel Leak',
+        header: isAr ? 'تسريب الوقود' : 'Fuel Leak',
         align: 'right',
         sortable: true,
         render: (val, row) => {
@@ -375,39 +693,39 @@ export function DailyReportView() {
           if (row.leakEvents > 0 || liters > 0) {
             return (
               <Badge variant="danger" size="sm" icon={<AlertTriangle className="h-3 w-3" />}>
-                {formatNumber(liters, 1)} Ltr ({row.leakEvents})
+                {formatNumber(liters, 1)} {t.common.ltr} ({row.leakEvents})
               </Badge>
             );
           }
-          return <span className="text-ink-muted">0 Ltr</span>;
+          return <span className="text-ink-muted">0 {t.common.ltr}</span>;
         },
       },
       {
         key: 'totalRefuelCostEgp',
-        header: 'Total Refuel Cost (EGP)',
+        header: isAr ? 'إجمالي تكلفة التزود (ج.م)' : 'Total Refuel Cost (EGP)',
         align: 'right',
         sortable: true,
         render: (val) => (
-          <span className="font-semibold text-ink">{formatEgp(Number(val))}</span>
+          <span className="font-semibold text-ink">{formatEgp(Number(val), 0, lang)}</span>
         ),
       },
       {
         key: 'totalLeakCostEgp',
-        header: 'Total Leak Cost (EGP)',
+        header: isAr ? 'إجمالي تكلفة التسريب (ج.م)' : 'Total Leak Cost (EGP)',
         align: 'right',
         sortable: true,
         render: (val) => {
           const cost = Number(val);
           return cost > 0 ? (
-            <span className="font-semibold text-danger-dark">{formatEgp(cost)}</span>
+            <span className="font-semibold text-danger-dark">{formatEgp(cost, 0, lang)}</span>
           ) : (
-            <span className="text-ink-muted">EGP 0</span>
+            <span className="text-ink-muted">{formatEgp(0, 0, lang)}</span>
           );
         },
       },
       {
         key: 'invoiceRef',
-        header: 'Invoice',
+        header: isAr ? 'الفاتورة' : 'Invoice',
         render: (val) => (
           <Badge variant="neutral" size="sm" icon={<Receipt className="h-3 w-3" />}>
             <span className="font-mono text-[11px]">{String(val)}</span>
@@ -415,36 +733,106 @@ export function DailyReportView() {
         ),
       },
     ],
-    []
+    [isAr, lang, t]
   );
 
   return (
     <ReportPageLayout
-      title="Daily Fuel Report"
-      subtitle="Trip-by-trip daily analytics — each row represents a single completed trip, filtered by day, vehicle group, or specific vehicle."
+      title={t.nav.dailyReport}
+      subtitle={
+        isAr
+          ? 'تحليلات يومية تفصيلية لكل رحلة — يمثل كل صف رحلة مكتملة، مع إمكانية التصفية حسب اليوم أو مجموعة المركبات أو مركبة محددة.'
+          : 'Trip-by-trip daily analytics — each row represents a single completed trip, filtered by day, vehicle group, or specific vehicle.'
+      }
       onExport={exportCSV}
       onExportJSON={exportJSON}
       exporting={exporting}
       exportedFormat={exportedFormat}
       exportDisabled={loading || filteredRows.length === 0}
       mlBadge
-      mlBadgeTooltip="Feeds daily completed-trip efficiency & leak detection ML models"
+      mlBadgeTooltip={t.reports.daily.mlTooltip}
       summaryStats={
-        !loading && !error ? <ReportSummaryStrip metrics={summaryMetrics} /> : undefined
+        !loading && !error ? (
+          <div className="space-y-4">
+            <DailyFilterExportBar
+              sectionLabel={isAr ? 'عناصر تحكم بطاقات الملخص' : 'Summary Cards Controls'}
+              ariaLabel={
+                isAr
+                  ? 'فلاتر وتصدير بطاقات الملخص للتقرير اليومي'
+                  : 'Daily report summary cards filters and export actions'
+              }
+              selectedDay={cardDay}
+              onDayChange={setCardDay}
+              selectedGroup={cardGroup}
+              onGroupChange={handleCardGroupChange}
+              groupOptions={vehicleGroupOptions}
+              selectedVehicle={cardVehicle}
+              onVehicleChange={setCardVehicle}
+              vehicleOptions={cardVehicleOptions}
+              searchQuery={cardSearch}
+              onSearchChange={setCardSearch}
+              hasActiveScope={hasActiveCardScope}
+              onReset={handleResetCardFilters}
+              onExportCSV={cardsExport.exportCSV}
+              onExportJSON={cardsExport.exportJSON}
+              exporting={cardsExport.exporting}
+              exportedFormat={cardsExport.exportedFormat}
+              exportDisabled={loading || cardFilteredRows.length === 0}
+              isAr={isAr}
+              resetLabel={t.common.reset}
+              jsonSavedLabel={t.common.jsonSaved}
+              exportedCsvLabel={t.common.exportedCsv}
+              flexibleExportLabel={t.common.flexibleExport}
+            />
+            <ReportSummaryStrip metrics={summaryMetrics} />
+          </div>
+        ) : undefined
       }
       figures={
         !loading && !error ? (
-          <ReportFiguresGrid series={figuresSeries} subtitle={figuresSubtitle} />
+          <div className="space-y-4">
+            <DailyFilterExportBar
+              sectionLabel={isAr ? 'عناصر تحكم الرسوم البيانية' : 'Figures Controls'}
+              ariaLabel={
+                isAr
+                  ? 'فلاتر وتصدير الرسوم البيانية للتقرير اليومي'
+                  : 'Daily report figures filters and export actions'
+              }
+              selectedDay={figureDay}
+              onDayChange={setFigureDay}
+              selectedGroup={figureGroup}
+              onGroupChange={handleFigureGroupChange}
+              groupOptions={vehicleGroupOptions}
+              selectedVehicle={figureVehicle}
+              onVehicleChange={setFigureVehicle}
+              vehicleOptions={figureVehicleOptions}
+              searchQuery={figureSearch}
+              onSearchChange={setFigureSearch}
+              hasActiveScope={hasActiveFigureScope}
+              onReset={handleResetFigureFilters}
+              onExportCSV={figuresExport.exportCSV}
+              onExportJSON={figuresExport.exportJSON}
+              exporting={figuresExport.exporting}
+              exportedFormat={figuresExport.exportedFormat}
+              exportDisabled={loading || figureFilteredRows.length === 0}
+              isAr={isAr}
+              resetLabel={t.common.reset}
+              jsonSavedLabel={t.common.jsonSaved}
+              exportedCsvLabel={t.common.exportedCsv}
+              flexibleExportLabel={t.common.flexibleExport}
+            />
+            <ReportFiguresGrid series={figuresSeries} subtitle={figuresSubtitle} />
+          </div>
         ) : undefined
       }
       filterControls={
         <>
           <label className="inline-flex h-10 items-center gap-2 rounded-xl border border-line bg-white px-3 text-sm font-medium text-ink shadow-sm transition-colors hover:border-slate focus-within:border-ocean focus-within:ring-2 focus-within:ring-ocean/20">
             <Calendar className="h-4 w-4 shrink-0 text-ocean-strong" aria-hidden="true" />
-            <span className="sr-only">Filter by Day</span>
+            <span className="sr-only">{isAr ? 'تصفية حسب اليوم' : 'Filter by Day'}</span>
             <input
               type="date"
-              aria-label="Filter by Day"
+              aria-label={isAr ? 'تصفية حسب اليوم' : 'Filter by Day'}
               value={selectedDay}
               onChange={(e) => setSelectedDay(e.target.value)}
               className="bg-transparent text-sm font-medium text-ink focus:outline-none"
@@ -452,15 +840,15 @@ export function DailyReportView() {
           </label>
 
           <Select
-            aria-label="Filter by vehicle group"
+            aria-label={isAr ? 'تصفية حسب مجموعة المركبات' : 'Filter by vehicle group'}
             value={selectedGroup}
             onChange={(e) => handleGroupChange(e.target.value)}
-            options={VEHICLE_GROUP_OPTIONS}
+            options={vehicleGroupOptions}
             wrapperClassName="w-full sm:w-48"
           />
 
           <Select
-            aria-label="Filter by specific vehicle"
+            aria-label={isAr ? 'تصفية حسب مركبة محددة' : 'Filter by specific vehicle'}
             value={selectedVehicle}
             onChange={(e) => setSelectedVehicle(e.target.value)}
             options={vehicleOptions}
@@ -468,8 +856,12 @@ export function DailyReportView() {
           />
 
           <Input
-            aria-label="Search daily trips"
-            placeholder="Search trip ID, vehicle, invoice..."
+            aria-label={isAr ? 'بحث في الرحلات اليومية' : 'Search daily trips'}
+            placeholder={
+              isAr
+                ? 'ابحث برقم الرحلة أو المركبة أو الفاتورة...'
+                : 'Search trip ID, vehicle, invoice...'
+            }
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             leftIcon={<Search className="h-4 w-4" />}
@@ -483,7 +875,7 @@ export function DailyReportView() {
               onClick={handleResetFilters}
               leftIcon={<RotateCcw className="h-3.5 w-3.5" />}
             >
-              Reset
+              {t.common.reset}
             </Button>
           ) : null}
         </>
@@ -505,7 +897,7 @@ export function DailyReportView() {
         <Skeleton variant="table-row" count={10} />
       ) : error ? (
         <ErrorState
-          title="Unable to load daily fuel report"
+          title={t.reports.daily.loadError}
           message={error}
           onRetry={refetch}
           className="border-0 shadow-none"
@@ -515,8 +907,16 @@ export function DailyReportView() {
           columns={columns}
           data={paginatedRows}
           rowKey={(row) => row.tripId}
-          caption={`Completed trips for ${formatReportDate(selectedDay)}`}
-          emptyMessage={`No completed trips logged for ${formatReportDate(selectedDay)}. Try selecting a day between May 28 and May 31, 2025.`}
+          caption={
+            isAr
+              ? `الرحلات المكتملة بتاريخ ${formatReportDate(selectedDay, lang)}`
+              : `Completed trips for ${formatReportDate(selectedDay, lang)}`
+          }
+          emptyMessage={
+            isAr
+              ? `لا توجد رحلات مكتملة مسجّلة بتاريخ ${formatReportDate(selectedDay, lang)}. جرّب اختيار يوم بين 28 مايو و31 مايو 2025.`
+              : `No completed trips logged for ${formatReportDate(selectedDay, lang)}. Try selecting a day between May 28 and May 31, 2025.`
+          }
         />
       )}
     </ReportPageLayout>

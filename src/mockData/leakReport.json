@@ -13,7 +13,8 @@
     "detectionSource": "ml_sidecar",
     "confidencePercent": 96,
     "resolutionStatus": "unresolved",
-    "notes": "Engine-off rapid tank drop detected by ML sidecar anomaly model; driver notified."
+    "notes": "Engine-off rapid tank drop detected by ML sidecar anomaly model; driver notified.",
+    "linkedAlertId": "ALT-1001"
   },
   {
     "id": "LEAK-2025-0531-02",
@@ -29,7 +30,8 @@
     "detectionSource": "rule_based",
     "confidencePercent": 92,
     "resolutionStatus": "investigating",
-    "notes": "Stationary drain exceeded 15 Ltr/10 min rule threshold during overnight parking."
+    "notes": "Stationary drain exceeded 15 Ltr/10 min rule threshold during overnight parking.",
+    "linkedAlertId": "ALT-1025"
   },
   {
     "id": "LEAK-2025-0530-01",
@@ -45,7 +47,8 @@
     "detectionSource": "ml_sidecar",
     "confidencePercent": 98,
     "resolutionStatus": "unresolved",
-    "notes": "Repeated sharp siphoning signature identified by ML sidecar; security review open."
+    "notes": "Repeated sharp siphoning signature identified by ML sidecar; security review open.",
+    "linkedAlertId": "ALT-1005"
   },
   {
     "id": "LEAK-2025-0529-01",
@@ -61,7 +64,8 @@
     "detectionSource": "rule_based",
     "confidencePercent": 90,
     "resolutionStatus": "investigating",
-    "notes": "Overnight fuel drop triggered ignition-off sensor threshold rule."
+    "notes": "Overnight fuel drop triggered ignition-off sensor threshold rule.",
+    "linkedAlertId": "ALT-1012"
   },
   {
     "id": "LEAK-2025-0528-01",
@@ -77,7 +81,8 @@
     "detectionSource": "ml_sidecar",
     "confidencePercent": 89,
     "resolutionStatus": "unresolved",
-    "notes": "Slow fuel-line seepage pattern flagged during idle loading window."
+    "notes": "Slow fuel-line seepage pattern flagged during idle loading window.",
+    "linkedAlertId": "ALT-1008"
   },
   {
     "id": "LEAK-2025-0527-01",
@@ -93,7 +98,8 @@
     "detectionSource": "ml_sidecar",
     "confidencePercent": 87,
     "resolutionStatus": "investigating",
-    "notes": "Return-line pressure loss correlated with steady tank decline."
+    "notes": "Return-line pressure loss correlated with steady tank decline.",
+    "linkedAlertId": "ALT-1016"
   },
   {
     "id": "LEAK-2025-0525-01",
@@ -125,7 +131,8 @@
     "detectionSource": "ml_sidecar",
     "confidencePercent": 83,
     "resolutionStatus": "resolved",
-    "notes": "Minor injector hose weep detected early by ML sidecar and repaired."
+    "notes": "Minor injector hose weep detected early by ML sidecar and repaired.",
+    "linkedAlertId": "ALT-1020"
   },
   {
     "id": "LEAK-2025-0520-01",

@@ -48,7 +48,7 @@ export function Pagination({
   pageSize,
   className,
 }: PaginationProps) {
-  const { t } = useTranslation();
+  const { lang, t } = useTranslation();
 
   if (totalPages <= 1 && totalItems === undefined) {
     return null;
@@ -70,7 +70,7 @@ export function Pagination({
 
   return (
     <nav
-      aria-label="Pagination"
+      aria-label={lang === 'ar' ? 'التنقل بين الصفحات' : 'Pagination'}
       className={cn(
         'flex flex-wrap items-center justify-between gap-3 px-1 py-2 text-sm',
         className
@@ -121,7 +121,7 @@ export function Pagination({
                 key={item}
                 type="button"
                 onClick={() => onPageChange(item)}
-                aria-label={`Go to page ${item}`}
+                aria-label={`${t.common.page} ${item}`}
                 aria-current={item === currentPage ? 'page' : undefined}
                 className={cn(
                   'inline-flex h-8 min-w-[2rem] items-center justify-center rounded-btn px-2 text-xs font-medium transition-colors',

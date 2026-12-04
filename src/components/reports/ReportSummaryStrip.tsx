@@ -10,6 +10,7 @@ import {
   Route,
   Timer,
 } from 'lucide-react';
+import { useTranslation } from '@/components/providers/LanguageProvider';
 import { formatEgp, formatNumber } from '@/lib/utils';
 
 export interface ReportMetricsSummary {
@@ -29,64 +30,80 @@ export interface ReportSummaryStripProps {
 }
 
 export function ReportSummaryStrip({ metrics }: ReportSummaryStripProps) {
+  const { lang, t } = useTranslation();
+  const isAr = lang === 'ar';
+
   return (
     <section
-      aria-label="Report summary metrics"
+      aria-label={isAr ? 'ملخص مؤشرات التقرير' : 'Report summary metrics'}
       className="grid grid-cols-2 gap-3 sm:grid-cols-4"
     >
       <div className="rounded-card border border-line/80 bg-white px-4 py-3 shadow-card">
         <div className="flex items-center justify-between gap-2">
-          <p className="text-xs font-medium text-ink-muted">Operating Hours</p>
+          <p className="text-xs font-medium text-ink-muted">
+            {isAr ? 'ساعات التشغيل' : 'Operating Hours'}
+          </p>
           <Timer className="h-4 w-4 shrink-0 text-ocean-strong" aria-hidden="true" />
         </div>
         <p className="mt-1.5 text-lg font-bold text-ink">
-          {formatNumber(metrics.operatingHours, Number.isInteger(metrics.operatingHours) ? 0 : 1)} hrs
+          {formatNumber(metrics.operatingHours, Number.isInteger(metrics.operatingHours) ? 0 : 1)}{' '}
+          {t.common.hrs}
         </p>
       </div>
 
       <div className="rounded-card border border-line/80 bg-white px-4 py-3 shadow-card">
         <div className="flex items-center justify-between gap-2">
-          <p className="text-xs font-medium text-ink-muted">Total Distance</p>
+          <p className="text-xs font-medium text-ink-muted">
+            {isAr ? 'إجمالي المسافة' : 'Total Distance'}
+          </p>
           <Route className="h-4 w-4 shrink-0 text-ocean" aria-hidden="true" />
         </div>
         <p className="mt-1.5 text-lg font-bold text-ink">
-          {formatNumber(metrics.totalDistance, 0)} km
+          {formatNumber(metrics.totalDistance, 0)} {t.common.km}
         </p>
       </div>
 
       <div className="rounded-card border border-line/80 bg-white px-4 py-3 shadow-card">
         <div className="flex items-center justify-between gap-2">
-          <p className="text-xs font-medium text-ink-muted">Fuel Rate (km/L)</p>
+          <p className="text-xs font-medium text-ink-muted">
+            {isAr ? 'معدل استهلاك الوقود (كم/لتر)' : 'Fuel Rate (km/L)'}
+          </p>
           <Gauge className="h-4 w-4 shrink-0 text-success-dark" aria-hidden="true" />
         </div>
         <p className="mt-1.5 text-lg font-bold text-success-dark">
-          {metrics.fuelRateKmPerL.toFixed(2)} km/L
+          {metrics.fuelRateKmPerL.toFixed(2)} {t.common.kmPerL}
         </p>
       </div>
 
       <div className="rounded-card border border-line/80 bg-white px-4 py-3 shadow-card">
         <div className="flex items-center justify-between gap-2">
-          <p className="text-xs font-medium text-ink-muted">Refueling Count</p>
+          <p className="text-xs font-medium text-ink-muted">
+            {isAr ? 'عدد عمليات التزود' : 'Refueling Count'}
+          </p>
           <Droplets className="h-4 w-4 shrink-0 text-royal" aria-hidden="true" />
         </div>
         <p className="mt-1.5 text-lg font-bold text-ink">
-          {formatNumber(metrics.refuelCount, 0)} Events
+          {formatNumber(metrics.refuelCount, 0)} {t.common.events}
         </p>
       </div>
 
       <div className="rounded-card border border-line/80 bg-white px-4 py-3 shadow-card">
         <div className="flex items-center justify-between gap-2">
-          <p className="text-xs font-medium text-ink-muted">Total Refueled</p>
+          <p className="text-xs font-medium text-ink-muted">
+            {isAr ? 'إجمالي الوقود المُزوَّد' : 'Total Refueled'}
+          </p>
           <Fuel className="h-4 w-4 shrink-0 text-ocean-strong" aria-hidden="true" />
         </div>
         <p className="mt-1.5 text-lg font-bold text-ocean-strong">
-          {formatNumber(metrics.totalRefueledLiters, 1)} Ltr
+          {formatNumber(metrics.totalRefueledLiters, 1)} {t.common.ltr}
         </p>
       </div>
 
       <div className="rounded-card border border-line/80 bg-white px-4 py-3 shadow-card">
         <div className="flex items-center justify-between gap-2">
-          <p className="text-xs font-medium text-ink-muted">Fuel Leak</p>
+          <p className="text-xs font-medium text-ink-muted">
+            {isAr ? 'تسريب الوقود' : 'Fuel Leak'}
+          </p>
           <AlertTriangle
             className={
               metrics.leakEvents > 0
@@ -103,26 +120,38 @@ export function ReportSummaryStrip({ metrics }: ReportSummaryStripProps) {
               : 'mt-1.5 text-lg font-bold text-ink'
           }
         >
-          {formatNumber(metrics.leakedLiters, 1)} Ltr
-          <span className="ml-1.5 text-xs font-medium text-ink-muted">
-            ({metrics.leakEvents} {metrics.leakEvents === 1 ? 'event' : 'events'})
+          {formatNumber(metrics.leakedLiters, 1)} {t.common.ltr}
+          <span className="ms-1.5 text-xs font-medium text-ink-muted">
+            ({metrics.leakEvents}{' '}
+            {isAr
+              ? metrics.leakEvents === 1
+                ? 'حالة'
+                : 'حالات'
+              : metrics.leakEvents === 1
+                ? 'event'
+                : 'events'}
+            )
           </span>
         </p>
       </div>
 
       <div className="rounded-card border border-line/80 bg-white px-4 py-3 shadow-card">
         <div className="flex items-center justify-between gap-2">
-          <p className="text-xs font-medium text-ink-muted">Total Refuel Cost</p>
+          <p className="text-xs font-medium text-ink-muted">
+            {isAr ? 'إجمالي تكلفة التزود' : 'Total Refuel Cost'}
+          </p>
           <Banknote className="h-4 w-4 shrink-0 text-success-dark" aria-hidden="true" />
         </div>
         <p className="mt-1.5 text-lg font-bold text-ink">
-          {formatEgp(metrics.totalRefuelCostEgp)}
+          {formatEgp(metrics.totalRefuelCostEgp, 0, lang)}
         </p>
       </div>
 
       <div className="rounded-card border border-line/80 bg-white px-4 py-3 shadow-card">
         <div className="flex items-center justify-between gap-2">
-          <p className="text-xs font-medium text-ink-muted">Total Leak Cost</p>
+          <p className="text-xs font-medium text-ink-muted">
+            {isAr ? 'إجمالي تكلفة التسريب' : 'Total Leak Cost'}
+          </p>
           <Banknote
             className={
               metrics.totalLeakCostEgp > 0
@@ -139,7 +168,7 @@ export function ReportSummaryStrip({ metrics }: ReportSummaryStripProps) {
               : 'mt-1.5 text-lg font-bold text-ink'
           }
         >
-          {formatEgp(metrics.totalLeakCostEgp)}
+          {formatEgp(metrics.totalLeakCostEgp, 0, lang)}
         </p>
       </div>
     </section>

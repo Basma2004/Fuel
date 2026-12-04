@@ -1,7 +1,15 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, Receipt, RotateCcw, Search } from 'lucide-react';
+import {
+  AlertTriangle,
+  Check,
+  Download,
+  FileJson,
+  Receipt,
+  RotateCcw,
+  Search,
+} from 'lucide-react';
 import {
   Badge,
   Button,
@@ -12,9 +20,17 @@ import {
   Select,
   Skeleton,
   type DataTableColumn,
+  type SelectOption,
 } from '@/components/ui';
+import { useTranslation } from '@/components/providers/LanguageProvider';
 import { useExport, type ExportColumn } from '@/hooks/useExport';
 import { useSimulatedFetch } from '@/hooks/useSimulatedFetch';
+import {
+  translateFleetGroup,
+  translateGroupOption,
+  translateMonthLabel,
+  type Language,
+} from '@/lib/i18n';
 import { formatEgp, formatNumber } from '@/lib/utils';
 import { api } from '@/services/api';
 import type { AnnualReportRow } from '@/types';
@@ -40,56 +56,234 @@ const MONTH_LABELS = [
 
 const PAGE_SIZE = 10;
 
-const YEAR_OPTIONS = [
-  { value: '2025', label: '2025' },
-  { value: '2024', label: '2024' },
-  { value: '2023', label: '2023' },
-  { value: 'all', label: 'All Years' },
-];
+const VEHICLE_GROUP_VALUES = [
+  'all',
+  'Heavy Vehicles',
+  'Light Vehicles',
+  'Group A',
+  'Group B',
+] as const;
 
-const VEHICLE_GROUP_OPTIONS = [
-  { value: 'all', label: 'All Vehicle Groups' },
-  { value: 'Heavy Vehicles', label: 'Heavy Vehicles' },
-  { value: 'Light Vehicles', label: 'Light Vehicles' },
-  { value: 'Group A', label: 'Group A' },
-  { value: 'Group B', label: 'Group B' },
-];
+function filterAnnualRows(
+  rows: AnnualReportRow[],
+  selectedYear: string,
+  selectedGroup: string,
+  selectedVehicle: string,
+  searchQuery: string
+): AnnualReportRow[] {
+  const q = searchQuery.trim().toLowerCase();
+  return rows.filter((row) => {
+    if (selectedYear !== 'all' && String(row.year) !== selectedYear) return false;
+    if (selectedGroup !== 'all' && row.fleetGroup !== selectedGroup) return false;
+    if (selectedVehicle !== 'all' && row.objectId !== selectedVehicle) return false;
+    if (q) {
+      const matchesId = row.objectId.toLowerCase().includes(q);
+      const matchesGroup = row.fleetGroup.toLowerCase().includes(q);
+      const matchesInvoice = row.invoiceRef.toLowerCase().includes(q);
+      const matchesYear = String(row.year).includes(q);
+      if (!matchesId && !matchesGroup && !matchesInvoice && !matchesYear) return false;
+    }
+    return true;
+  });
+}
 
-const EXPORT_COLUMNS: ExportColumn<AnnualReportRow>[] = [
-  { key: 'objectId', header: 'Vehicle' },
-  { key: 'fleetGroup', header: 'Vehicle Group' },
-  { key: 'year', header: 'Year' },
-  { key: 'completedTrips', header: 'Completed Trips' },
-  { key: 'operatingHours', header: 'Operating Hours (hrs)' },
-  { key: 'totalDistance', header: 'Total Distance (km)' },
-  {
-    key: 'fuelRateKmPerL',
-    header: 'Fuel Rate (km/L)',
-    format: (val) => Number(val).toFixed(2),
-  },
-  { key: 'refuelCount', header: 'Refueling Count' },
-  {
-    key: 'totalRefueledLiters',
-    header: 'Total Refueled Amount (Liters)',
-    format: (val) => Number(val).toFixed(1),
-  },
-  {
-    key: 'leakedLiters',
-    header: 'Fuel Leak (Liters)',
-    format: (val) => Number(val).toFixed(1),
-  },
-  { key: 'leakEvents', header: 'Fuel Leak Events' },
-  { key: 'totalRefuelCostEgp', header: 'Total Refuel Cost (EGP)' },
-  { key: 'totalLeakCostEgp', header: 'Total Leak Cost (EGP)' },
-  {
-    key: 'monthlyTrend',
-    header: '12-Month Trend (Ltr)',
-    format: (val) => (Array.isArray(val) ? val.join(' | ') : String(val)),
-  },
-  { key: 'invoiceRef', header: 'Invoice Ref' },
-];
+function buildAnnualVehicleOptions(
+  rows: AnnualReportRow[],
+  selectedGroup: string,
+  allVehiclesLabel: string,
+  allInGroupLabel: string,
+  lang: Language
+): SelectOption[] {
+  const pool =
+    selectedGroup === 'all'
+      ? rows
+      : rows.filter((row) => row.fleetGroup === selectedGroup);
+  const ids = Array.from(new Set(pool.map((row) => row.objectId))).sort();
+  return [
+    {
+      value: 'all',
+      label:
+        selectedGroup === 'all'
+          ? allVehiclesLabel
+          : `${allInGroupLabel} ${translateFleetGroup(selectedGroup, lang)}`,
+    },
+    ...ids.map((id) => ({ value: id, label: id })),
+  ];
+}
+
+interface AnnualFilterExportBarProps {
+  sectionLabel: string;
+  ariaLabel: string;
+  selectedYear: string;
+  onYearChange: (year: string) => void;
+  yearOptions: SelectOption[];
+  selectedGroup: string;
+  onGroupChange: (group: string) => void;
+  groupOptions: SelectOption[];
+  selectedVehicle: string;
+  onVehicleChange: (vehicle: string) => void;
+  vehicleOptions: SelectOption[];
+  searchQuery: string;
+  onSearchChange: (q: string) => void;
+  hasActiveScope: boolean;
+  onReset: () => void;
+  onExportCSV: () => void;
+  onExportJSON: () => void;
+  exporting: boolean;
+  exportedFormat: 'csv' | 'json' | null;
+  exportDisabled: boolean;
+  isAr: boolean;
+  resetLabel: string;
+  jsonSavedLabel: string;
+  exportedCsvLabel: string;
+  flexibleExportLabel: string;
+}
+
+function AnnualFilterExportBar({
+  sectionLabel,
+  ariaLabel,
+  selectedYear,
+  onYearChange,
+  yearOptions,
+  selectedGroup,
+  onGroupChange,
+  groupOptions,
+  selectedVehicle,
+  onVehicleChange,
+  vehicleOptions,
+  searchQuery,
+  onSearchChange,
+  hasActiveScope,
+  onReset,
+  onExportCSV,
+  onExportJSON,
+  exporting,
+  exportedFormat,
+  exportDisabled,
+  isAr,
+  resetLabel,
+  jsonSavedLabel,
+  exportedCsvLabel,
+  flexibleExportLabel,
+}: AnnualFilterExportBarProps) {
+  return (
+    <section
+      aria-label={ariaLabel}
+      className="space-y-3 rounded-card border border-line/80 bg-white p-4 shadow-card"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
+          {sectionLabel}
+        </span>
+      </div>
+
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="flex flex-wrap items-end gap-3">
+          <Select
+            aria-label={isAr ? 'تصفية حسب السنة' : 'Filter by year'}
+            value={selectedYear}
+            onChange={(e) => onYearChange(e.target.value)}
+            options={yearOptions}
+            wrapperClassName="w-full sm:w-36"
+          />
+
+          <Select
+            aria-label={isAr ? 'تصفية حسب مجموعة المركبات' : 'Filter by vehicle group'}
+            value={selectedGroup}
+            onChange={(e) => onGroupChange(e.target.value)}
+            options={groupOptions}
+            wrapperClassName="w-full sm:w-48"
+          />
+
+          <Select
+            aria-label={isAr ? 'تصفية حسب مركبة محددة' : 'Filter by specific vehicle'}
+            value={selectedVehicle}
+            onChange={(e) => onVehicleChange(e.target.value)}
+            options={vehicleOptions}
+            wrapperClassName="w-full sm:w-44"
+          />
+
+          <Input
+            aria-label={isAr ? 'بحث في التقرير السنوي' : 'Search yearly report'}
+            placeholder={
+              isAr
+                ? 'ابحث بالمركبة أو المجموعة أو الفاتورة...'
+                : 'Search vehicle, group, invoice...'
+            }
+            value={searchQuery}
+            onChange={(e) => onSearchChange(e.target.value)}
+            leftIcon={<Search className="h-4 w-4" />}
+            wrapperClassName="w-full sm:w-56"
+          />
+
+          {hasActiveScope ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={onReset}
+              leftIcon={<RotateCcw className="h-3.5 w-3.5" />}
+            >
+              {resetLabel}
+            </Button>
+          ) : null}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="secondary"
+            size="md"
+            disabled={exportDisabled || exporting}
+            onClick={onExportJSON}
+            leftIcon={
+              exportedFormat === 'json' ? (
+                <Check className="h-4 w-4 text-success-dark" />
+              ) : (
+                <FileJson className="h-4 w-4" />
+              )
+            }
+          >
+            {exportedFormat === 'json' ? jsonSavedLabel : 'JSON'}
+          </Button>
+
+          <Button
+            variant="primary"
+            size="md"
+            loading={exporting}
+            disabled={exportDisabled}
+            onClick={onExportCSV}
+            leftIcon={
+              exportedFormat === 'csv' ? (
+                <Check className="h-4 w-4" />
+              ) : (
+                <Download className="h-4 w-4" />
+              )
+            }
+          >
+            {exportedFormat === 'csv' ? exportedCsvLabel : flexibleExportLabel}
+          </Button>
+        </div>
+      </div>
+    </section>
+  );
+}
 
 export function AnnualReportView() {
+  const { lang, t } = useTranslation();
+  const isAr = lang === 'ar';
+
+  // ---- Independent filter state: Summary Cards ----
+  const [cardYear, setCardYear] = useState('2025');
+  const [cardGroup, setCardGroup] = useState('all');
+  const [cardVehicle, setCardVehicle] = useState('all');
+  const [cardSearch, setCardSearch] = useState('');
+
+  // ---- Independent filter state: Figures ----
+  const [figureYear, setFigureYear] = useState('2025');
+  const [figureGroup, setFigureGroup] = useState('all');
+  const [figureVehicle, setFigureVehicle] = useState('all');
+  const [figureSearch, setFigureSearch] = useState('');
+
+  // ---- Independent filter state: Table ----
   const [selectedYear, setSelectedYear] = useState('2025');
   const [selectedGroup, setSelectedGroup] = useState('all');
   const [selectedVehicle, setSelectedVehicle] = useState('all');
@@ -98,37 +292,125 @@ export function AnnualReportView() {
 
   const { data, loading, error, refetch } = useSimulatedFetch(() => api.getAnnualReport(), []);
 
-  const vehicleOptions = useMemo(() => {
-    const pool =
-      selectedGroup === 'all'
-        ? (data ?? [])
-        : (data ?? []).filter((row) => row.fleetGroup === selectedGroup);
-    const ids = Array.from(new Set(pool.map((row) => row.objectId))).sort();
-    return [
-      {
-        value: 'all',
-        label: selectedGroup === 'all' ? 'All Vehicles' : `All in ${selectedGroup}`,
-      },
-      ...ids.map((id) => ({ value: id, label: id })),
-    ];
-  }, [data, selectedGroup]);
+  const allRows = useMemo(() => data ?? [], [data]);
 
-  const filteredRows = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return (data ?? []).filter((row) => {
-      if (selectedYear !== 'all' && String(row.year) !== selectedYear) return false;
-      if (selectedGroup !== 'all' && row.fleetGroup !== selectedGroup) return false;
-      if (selectedVehicle !== 'all' && row.objectId !== selectedVehicle) return false;
-      if (q) {
-        const matchesId = row.objectId.toLowerCase().includes(q);
-        const matchesGroup = row.fleetGroup.toLowerCase().includes(q);
-        const matchesInvoice = row.invoiceRef.toLowerCase().includes(q);
-        const matchesYear = String(row.year).includes(q);
-        if (!matchesId && !matchesGroup && !matchesInvoice && !matchesYear) return false;
-      }
-      return true;
-    });
-  }, [data, selectedYear, selectedGroup, selectedVehicle, searchQuery]);
+  const yearOptions = useMemo(
+    () => [
+      { value: '2025', label: '2025' },
+      { value: '2024', label: '2024' },
+      { value: '2023', label: '2023' },
+      { value: 'all', label: isAr ? 'جميع السنوات' : 'All Years' },
+    ],
+    [isAr]
+  );
+
+  const vehicleGroupOptions = useMemo(
+    () =>
+      VEHICLE_GROUP_VALUES.map((value) => ({
+        value,
+        label: translateGroupOption(value, lang),
+      })),
+    [lang]
+  );
+
+  const exportColumns = useMemo<ExportColumn<AnnualReportRow>[]>(
+    () => [
+      { key: 'objectId', header: isAr ? 'المركبة' : 'Vehicle' },
+      {
+        key: 'fleetGroup',
+        header: isAr ? 'مجموعة المركبات' : 'Vehicle Group',
+        format: (val) => translateFleetGroup(String(val), lang),
+      },
+      { key: 'year', header: isAr ? 'السنة' : 'Year' },
+      { key: 'completedTrips', header: isAr ? 'الرحلات المكتملة' : 'Completed Trips' },
+      { key: 'operatingHours', header: isAr ? 'ساعات التشغيل' : 'Operating Hours (hrs)' },
+      { key: 'totalDistance', header: isAr ? 'إجمالي المسافة (كم)' : 'Total Distance (km)' },
+      {
+        key: 'fuelRateKmPerL',
+        header: isAr ? 'معدل الوقود (كم/لتر)' : 'Fuel Rate (km/L)',
+        format: (val) => Number(val).toFixed(2),
+      },
+      { key: 'refuelCount', header: isAr ? 'عدد عمليات التزود' : 'Refueling Count' },
+      {
+        key: 'totalRefueledLiters',
+        header: isAr ? 'إجمالي الوقود المُزوَّد (لتر)' : 'Total Refueled Amount (Liters)',
+        format: (val) => Number(val).toFixed(1),
+      },
+      {
+        key: 'leakedLiters',
+        header: isAr ? 'تسريب الوقود (لتر)' : 'Fuel Leak (Liters)',
+        format: (val) => Number(val).toFixed(1),
+      },
+      { key: 'leakEvents', header: isAr ? 'حالات التسريب' : 'Fuel Leak Events' },
+      {
+        key: 'totalRefuelCostEgp',
+        header: isAr ? 'إجمالي تكلفة التزود (ج.م)' : 'Total Refuel Cost (EGP)',
+      },
+      {
+        key: 'totalLeakCostEgp',
+        header: isAr ? 'إجمالي تكلفة التسريب (ج.م)' : 'Total Leak Cost (EGP)',
+      },
+      {
+        key: 'monthlyTrend',
+        header: isAr ? 'اتجاه 12 شهرًا (لتر)' : '12-Month Trend (Ltr)',
+        format: (val) => (Array.isArray(val) ? val.join(' | ') : String(val)),
+      },
+      { key: 'invoiceRef', header: isAr ? 'مرجع الفاتورة' : 'Invoice Ref' },
+    ],
+    [isAr, lang]
+  );
+
+  // ---- Derived rows & vehicle options per section ----
+  const cardVehicleOptions = useMemo(
+    () =>
+      buildAnnualVehicleOptions(
+        allRows,
+        cardGroup,
+        t.common.allVehicles,
+        t.common.allInGroup,
+        lang
+      ),
+    [allRows, cardGroup, lang, t]
+  );
+
+  const cardFilteredRows = useMemo(
+    () => filterAnnualRows(allRows, cardYear, cardGroup, cardVehicle, cardSearch),
+    [allRows, cardYear, cardGroup, cardVehicle, cardSearch]
+  );
+
+  const figureVehicleOptions = useMemo(
+    () =>
+      buildAnnualVehicleOptions(
+        allRows,
+        figureGroup,
+        t.common.allVehicles,
+        t.common.allInGroup,
+        lang
+      ),
+    [allRows, figureGroup, lang, t]
+  );
+
+  const figureFilteredRows = useMemo(
+    () => filterAnnualRows(allRows, figureYear, figureGroup, figureVehicle, figureSearch),
+    [allRows, figureYear, figureGroup, figureVehicle, figureSearch]
+  );
+
+  const vehicleOptions = useMemo(
+    () =>
+      buildAnnualVehicleOptions(
+        allRows,
+        selectedGroup,
+        t.common.allVehicles,
+        t.common.allInGroup,
+        lang
+      ),
+    [allRows, selectedGroup, lang, t]
+  );
+
+  const filteredRows = useMemo(
+    () => filterAnnualRows(allRows, selectedYear, selectedGroup, selectedVehicle, searchQuery),
+    [allRows, selectedYear, selectedGroup, selectedVehicle, searchQuery]
+  );
 
   useEffect(() => {
     setCurrentPage(1);
@@ -141,7 +423,7 @@ export function AnnualReportView() {
   }, [filteredRows, currentPage]);
 
   const summaryMetrics = useMemo(() => {
-    const totals = filteredRows.reduce(
+    const totals = cardFilteredRows.reduce(
       (acc, row) => ({
         operatingHours: acc.operatingHours + row.operatingHours,
         totalDistance: acc.totalDistance + row.totalDistance,
@@ -182,11 +464,11 @@ export function AnnualReportView() {
       totalRefuelCostEgp: totals.totalRefuelCostEgp,
       totalLeakCostEgp: totals.totalLeakCostEgp,
     };
-  }, [filteredRows]);
+  }, [cardFilteredRows]);
 
   const figuresSeries = useMemo<ReportFiguresSeries>(() => {
     const monthlyBuckets = MONTH_LABELS.map((month) => ({
-      month,
+      month: translateMonthLabel(month, lang),
       operatingHours: 0,
       totalDistance: 0,
       fuelConsumedLiters: 0,
@@ -197,7 +479,7 @@ export function AnnualReportView() {
       totalLeakCostEgp: 0,
     }));
 
-    for (const row of filteredRows) {
+    for (const row of figureFilteredRows) {
       const trend: number[] =
         Array.isArray(row.monthlyTrend) && row.monthlyTrend.length === 12
           ? row.monthlyTrend
@@ -258,25 +540,62 @@ export function AnnualReportView() {
         value: Math.round(b.totalLeakCostEgp),
       })),
     };
-  }, [filteredRows]);
+  }, [figureFilteredRows, lang]);
 
   const figuresSubtitle = useMemo(() => {
     const scope =
-      selectedVehicle !== 'all'
-        ? selectedVehicle
-        : selectedGroup !== 'all'
-          ? selectedGroup
-          : 'All Vehicles';
-    const periodLabel = selectedYear === 'all' ? 'All Years' : selectedYear;
+      figureVehicle !== 'all'
+        ? figureVehicle
+        : figureGroup !== 'all'
+          ? translateFleetGroup(figureGroup, lang)
+          : t.common.allVehicles;
+    const periodLabel =
+      figureYear === 'all' ? (isAr ? 'جميع السنوات' : 'All Years') : figureYear;
     return `${scope} · ${periodLabel}`;
-  }, [selectedVehicle, selectedGroup, selectedYear]);
+  }, [figureVehicle, figureGroup, figureYear, isAr, lang, t]);
+
+  const cardExportSuffix = cardYear === 'all' ? 'all-years' : cardYear;
+  const cardsExport = useExport(
+    cardFilteredRows,
+    `yearly-cards-fuel-report-${cardExportSuffix}.csv`,
+    exportColumns
+  );
+
+  const figureExportSuffix = figureYear === 'all' ? 'all-years' : figureYear;
+  const figuresExport = useExport(
+    figureFilteredRows,
+    `yearly-figures-fuel-report-${figureExportSuffix}.csv`,
+    exportColumns
+  );
 
   const exportSuffix = selectedYear === 'all' ? 'all-years' : selectedYear;
   const { exportCSV, exportJSON, exporting, exportedFormat } = useExport(
     filteredRows,
     `yearly-fuel-report-${exportSuffix}.csv`,
-    EXPORT_COLUMNS
+    exportColumns
   );
+
+  const handleCardGroupChange = (group: string) => {
+    setCardGroup(group);
+    setCardVehicle('all');
+  };
+
+  const handleResetCardFilters = () => {
+    setCardGroup('all');
+    setCardVehicle('all');
+    setCardSearch('');
+  };
+
+  const handleFigureGroupChange = (group: string) => {
+    setFigureGroup(group);
+    setFigureVehicle('all');
+  };
+
+  const handleResetFigureFilters = () => {
+    setFigureGroup('all');
+    setFigureVehicle('all');
+    setFigureSearch('');
+  };
 
   const handleGroupChange = (group: string) => {
     setSelectedGroup(group);
@@ -289,6 +608,10 @@ export function AnnualReportView() {
     setSearchQuery('');
   };
 
+  const hasActiveCardScope =
+    cardGroup !== 'all' || cardVehicle !== 'all' || cardSearch.trim() !== '';
+  const hasActiveFigureScope =
+    figureGroup !== 'all' || figureVehicle !== 'all' || figureSearch.trim() !== '';
   const hasActiveScope =
     selectedGroup !== 'all' || selectedVehicle !== 'all' || searchQuery.trim() !== '';
 
@@ -296,30 +619,31 @@ export function AnnualReportView() {
     () => [
       {
         key: 'objectId',
-        header: 'Vehicle',
+        header: isAr ? 'المركبة' : 'Vehicle',
         sortable: true,
         render: (val, row) => (
           <div>
             <span className="font-mono text-xs font-semibold text-ink">{String(val)}</span>
             <p className="text-[11px] text-ink-muted">
-              {formatNumber(row.completedTrips, 0)} completed trips
+              {formatNumber(row.completedTrips, 0)}{' '}
+              {isAr ? 'رحلة مكتملة' : 'completed trips'}
             </p>
           </div>
         ),
       },
       {
         key: 'fleetGroup',
-        header: 'Vehicle Group',
+        header: isAr ? 'مجموعة المركبات' : 'Vehicle Group',
         sortable: true,
         render: (val) => (
           <Badge variant="neutral" size="sm">
-            {String(val)}
+            {translateFleetGroup(String(val), lang)}
           </Badge>
         ),
       },
       {
         key: 'year',
-        header: 'Year',
+        header: isAr ? 'السنة' : 'Year',
         align: 'center',
         sortable: true,
         render: (val) => (
@@ -330,46 +654,46 @@ export function AnnualReportView() {
       },
       {
         key: 'operatingHours',
-        header: 'Operating Hours',
+        header: isAr ? 'ساعات التشغيل' : 'Operating Hours',
         align: 'right',
         sortable: true,
-        render: (val) => `${formatNumber(Number(val), 0)} hrs`,
+        render: (val) => `${formatNumber(Number(val), 0)} ${t.common.hrs}`,
       },
       {
         key: 'totalDistance',
-        header: 'Total Distance (km)',
+        header: isAr ? 'إجمالي المسافة (كم)' : 'Total Distance (km)',
         align: 'right',
         sortable: true,
-        render: (val) => `${formatNumber(Number(val), 0)} km`,
+        render: (val) => `${formatNumber(Number(val), 0)} ${t.common.km}`,
       },
       {
         key: 'fuelRateKmPerL',
-        header: 'Fuel Rate (km/L)',
+        header: isAr ? 'معدل الوقود (كم/لتر)' : 'Fuel Rate (km/L)',
         align: 'right',
         sortable: true,
         render: (val) => (
           <span className="font-semibold text-success-dark">
-            {Number(val).toFixed(2)} km/L
+            {Number(val).toFixed(2)} {t.common.kmPerL}
           </span>
         ),
       },
       {
         key: 'refuelCount',
-        header: 'Refueling Count',
+        header: isAr ? 'عدد عمليات التزود' : 'Refueling Count',
         align: 'right',
         sortable: true,
         render: (val) => formatNumber(Number(val), 0),
       },
       {
         key: 'totalRefueledLiters',
-        header: 'Total Refueled (Ltr)',
+        header: isAr ? 'إجمالي الوقود المُزوَّد (لتر)' : 'Total Refueled (Ltr)',
         align: 'right',
         sortable: true,
-        render: (val) => `${formatNumber(Number(val), 1)} Ltr`,
+        render: (val) => `${formatNumber(Number(val), 1)} ${t.common.ltr}`,
       },
       {
         key: 'leakedLiters',
-        header: 'Fuel Leak',
+        header: isAr ? 'تسريب الوقود' : 'Fuel Leak',
         align: 'right',
         sortable: true,
         render: (val, row) => {
@@ -377,16 +701,16 @@ export function AnnualReportView() {
           if (row.leakEvents > 0 || liters > 0) {
             return (
               <Badge variant="danger" size="sm" icon={<AlertTriangle className="h-3 w-3" />}>
-                {formatNumber(liters, 1)} Ltr ({row.leakEvents})
+                {formatNumber(liters, 1)} {t.common.ltr} ({row.leakEvents})
               </Badge>
             );
           }
-          return <span className="text-ink-muted">0 Ltr</span>;
+          return <span className="text-ink-muted">0 {t.common.ltr}</span>;
         },
       },
       {
         key: 'monthlyTrend',
-        header: '12-Month Trend',
+        header: t.reports.annual.cols.trend,
         align: 'center',
         render: (val) => (
           <TrendSparkline
@@ -397,30 +721,30 @@ export function AnnualReportView() {
       },
       {
         key: 'totalRefuelCostEgp',
-        header: 'Total Refuel Cost (EGP)',
+        header: isAr ? 'إجمالي تكلفة التزود (ج.م)' : 'Total Refuel Cost (EGP)',
         align: 'right',
         sortable: true,
         render: (val) => (
-          <span className="font-semibold text-ink">{formatEgp(Number(val))}</span>
+          <span className="font-semibold text-ink">{formatEgp(Number(val), 0, lang)}</span>
         ),
       },
       {
         key: 'totalLeakCostEgp',
-        header: 'Total Leak Cost (EGP)',
+        header: isAr ? 'إجمالي تكلفة التسريب (ج.م)' : 'Total Leak Cost (EGP)',
         align: 'right',
         sortable: true,
         render: (val) => {
           const cost = Number(val);
           return cost > 0 ? (
-            <span className="font-semibold text-danger-dark">{formatEgp(cost)}</span>
+            <span className="font-semibold text-danger-dark">{formatEgp(cost, 0, lang)}</span>
           ) : (
-            <span className="text-ink-muted">EGP 0</span>
+            <span className="text-ink-muted">{formatEgp(0, 0, lang)}</span>
           );
         },
       },
       {
         key: 'invoiceRef',
-        header: 'Invoice',
+        header: isAr ? 'الفاتورة' : 'Invoice',
         render: (val) => (
           <Badge variant="neutral" size="sm" icon={<Receipt className="h-3 w-3" />}>
             <span className="font-mono text-[11px]">{String(val)}</span>
@@ -428,48 +752,120 @@ export function AnnualReportView() {
         ),
       },
     ],
-    []
+    [isAr, lang, t]
   );
 
   return (
     <ReportPageLayout
-      title="Yearly Fuel Report"
-      subtitle="Trip-based yearly analytics compiled from completed trips only — filter by year, vehicle group, or specific vehicle."
+      title={isAr ? t.nav.annualReport : 'Yearly Fuel Report'}
+      subtitle={
+        isAr
+          ? 'تحليلات سنوية مستندة إلى الرحلات المكتملة فقط — يمكنك التصفية حسب السنة أو مجموعة المركبات أو مركبة محددة.'
+          : 'Trip-based yearly analytics compiled from completed trips only — filter by year, vehicle group, or specific vehicle.'
+      }
       onExport={exportCSV}
       onExportJSON={exportJSON}
       exporting={exporting}
       exportedFormat={exportedFormat}
       exportDisabled={loading || filteredRows.length === 0}
       mlBadge
-      mlBadgeTooltip="Long-term AI forecasting for annual completed-trip consumption & budgets"
+      mlBadgeTooltip={t.reports.annual.mlTooltip}
       summaryStats={
-        !loading && !error ? <ReportSummaryStrip metrics={summaryMetrics} /> : undefined
+        !loading && !error ? (
+          <div className="space-y-4">
+            <AnnualFilterExportBar
+              sectionLabel={isAr ? 'عناصر تحكم بطاقات الملخص' : 'Summary Cards Controls'}
+              ariaLabel={
+                isAr
+                  ? 'فلاتر وتصدير بطاقات الملخص للتقرير السنوي'
+                  : 'Annual report summary cards filters and export actions'
+              }
+              selectedYear={cardYear}
+              onYearChange={setCardYear}
+              yearOptions={yearOptions}
+              selectedGroup={cardGroup}
+              onGroupChange={handleCardGroupChange}
+              groupOptions={vehicleGroupOptions}
+              selectedVehicle={cardVehicle}
+              onVehicleChange={setCardVehicle}
+              vehicleOptions={cardVehicleOptions}
+              searchQuery={cardSearch}
+              onSearchChange={setCardSearch}
+              hasActiveScope={hasActiveCardScope}
+              onReset={handleResetCardFilters}
+              onExportCSV={cardsExport.exportCSV}
+              onExportJSON={cardsExport.exportJSON}
+              exporting={cardsExport.exporting}
+              exportedFormat={cardsExport.exportedFormat}
+              exportDisabled={loading || cardFilteredRows.length === 0}
+              isAr={isAr}
+              resetLabel={t.common.reset}
+              jsonSavedLabel={t.common.jsonSaved}
+              exportedCsvLabel={t.common.exportedCsv}
+              flexibleExportLabel={t.common.flexibleExport}
+            />
+            <ReportSummaryStrip metrics={summaryMetrics} />
+          </div>
+        ) : undefined
       }
       figures={
         !loading && !error ? (
-          <ReportFiguresGrid series={figuresSeries} subtitle={figuresSubtitle} />
+          <div className="space-y-4">
+            <AnnualFilterExportBar
+              sectionLabel={isAr ? 'عناصر تحكم الرسوم البيانية' : 'Figures Controls'}
+              ariaLabel={
+                isAr
+                  ? 'فلاتر وتصدير الرسوم البيانية للتقرير السنوي'
+                  : 'Annual report figures filters and export actions'
+              }
+              selectedYear={figureYear}
+              onYearChange={setFigureYear}
+              yearOptions={yearOptions}
+              selectedGroup={figureGroup}
+              onGroupChange={handleFigureGroupChange}
+              groupOptions={vehicleGroupOptions}
+              selectedVehicle={figureVehicle}
+              onVehicleChange={setFigureVehicle}
+              vehicleOptions={figureVehicleOptions}
+              searchQuery={figureSearch}
+              onSearchChange={setFigureSearch}
+              hasActiveScope={hasActiveFigureScope}
+              onReset={handleResetFigureFilters}
+              onExportCSV={figuresExport.exportCSV}
+              onExportJSON={figuresExport.exportJSON}
+              exporting={figuresExport.exporting}
+              exportedFormat={figuresExport.exportedFormat}
+              exportDisabled={loading || figureFilteredRows.length === 0}
+              isAr={isAr}
+              resetLabel={t.common.reset}
+              jsonSavedLabel={t.common.jsonSaved}
+              exportedCsvLabel={t.common.exportedCsv}
+              flexibleExportLabel={t.common.flexibleExport}
+            />
+            <ReportFiguresGrid series={figuresSeries} subtitle={figuresSubtitle} />
+          </div>
         ) : undefined
       }
       filterControls={
         <>
           <Select
-            aria-label="Filter by year"
+            aria-label={isAr ? 'تصفية حسب السنة' : 'Filter by year'}
             value={selectedYear}
             onChange={(e) => setSelectedYear(e.target.value)}
-            options={YEAR_OPTIONS}
+            options={yearOptions}
             wrapperClassName="w-full sm:w-36"
           />
 
           <Select
-            aria-label="Filter by vehicle group"
+            aria-label={isAr ? 'تصفية حسب مجموعة المركبات' : 'Filter by vehicle group'}
             value={selectedGroup}
             onChange={(e) => handleGroupChange(e.target.value)}
-            options={VEHICLE_GROUP_OPTIONS}
+            options={vehicleGroupOptions}
             wrapperClassName="w-full sm:w-48"
           />
 
           <Select
-            aria-label="Filter by specific vehicle"
+            aria-label={isAr ? 'تصفية حسب مركبة محددة' : 'Filter by specific vehicle'}
             value={selectedVehicle}
             onChange={(e) => setSelectedVehicle(e.target.value)}
             options={vehicleOptions}
@@ -477,8 +873,12 @@ export function AnnualReportView() {
           />
 
           <Input
-            aria-label="Search yearly report"
-            placeholder="Search vehicle, group, invoice..."
+            aria-label={isAr ? 'بحث في التقرير السنوي' : 'Search yearly report'}
+            placeholder={
+              isAr
+                ? 'ابحث بالمركبة أو المجموعة أو الفاتورة...'
+                : 'Search vehicle, group, invoice...'
+            }
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             leftIcon={<Search className="h-4 w-4" />}
@@ -492,7 +892,7 @@ export function AnnualReportView() {
               onClick={handleResetFilters}
               leftIcon={<RotateCcw className="h-3.5 w-3.5" />}
             >
-              Reset
+              {t.common.reset}
             </Button>
           ) : null}
         </>
@@ -514,7 +914,7 @@ export function AnnualReportView() {
         <Skeleton variant="table-row" count={10} />
       ) : error ? (
         <ErrorState
-          title="Unable to load yearly fuel report"
+          title={t.reports.annual.loadError}
           message={error}
           onRetry={refetch}
           className="border-0 shadow-none"
@@ -524,8 +924,16 @@ export function AnnualReportView() {
           columns={columns}
           data={paginatedRows}
           rowKey={(row) => `${row.objectId}-${row.year}`}
-          caption="Yearly trip-based fleet fuel consumption report"
-          emptyMessage="No completed yearly trip records match your current filters."
+          caption={
+            isAr
+              ? 'التقرير السنوي لاستهلاك الوقود حسب الرحلات المكتملة'
+              : 'Yearly trip-based fleet fuel consumption report'
+          }
+          emptyMessage={
+            isAr
+              ? 'لا توجد سجلات رحلات سنوية مكتملة تطابق الفلاتر الحالية.'
+              : 'No completed yearly trip records match your current filters.'
+          }
         />
       )}
     </ReportPageLayout>

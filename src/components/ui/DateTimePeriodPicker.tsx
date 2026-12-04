@@ -12,6 +12,8 @@ import {
   subHours,
 } from 'date-fns';
 import { CalendarClock, ChevronDown } from 'lucide-react';
+import { useTranslation } from '@/components/providers/LanguageProvider';
+import { localizeDateString, type Language } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
 export interface DateTimePeriodPickerProps {
@@ -24,8 +26,12 @@ export interface DateTimePeriodPickerProps {
 
 const INPUT_FORMAT = "yyyy-MM-dd'T'HH:mm";
 
-export function formatDateTimePeriod(start: string, end: string): string {
-  if (!start || !end) return 'Current Period';
+export function formatDateTimePeriod(
+  start: string,
+  end: string,
+  lang: Language = 'en'
+): string {
+  if (!start || !end) return lang === 'ar' ? 'الفترة الحالية' : 'Current Period';
   try {
     const startParsed = parseISO(start);
     const endParsed = parseISO(end);
@@ -33,9 +39,11 @@ export function formatDateTimePeriod(start: string, end: string): string {
       return `${start} – ${end}`;
     }
     if (isSameDay(startParsed, endParsed)) {
-      return `${format(startParsed, 'dd MMM yyyy')} · ${format(startParsed, 'hh:mm a')} – ${format(endParsed, 'hh:mm a')}`;
+      const formatted = `${format(startParsed, 'dd MMM yyyy')} · ${format(startParsed, 'hh:mm a')} – ${format(endParsed, 'hh:mm a')}`;
+      return localizeDateString(formatted, lang);
     }
-    return `${format(startParsed, 'dd MMM yyyy, hh:mm a')} – ${format(endParsed, 'dd MMM yyyy, hh:mm a')}`;
+    const formatted = `${format(startParsed, 'dd MMM yyyy, hh:mm a')} – ${format(endParsed, 'dd MMM yyyy, hh:mm a')}`;
+    return localizeDateString(formatted, lang);
   } catch {
     return `${start} – ${end}`;
   }
@@ -51,14 +59,16 @@ export function getDefaultTodayPeriod(): { start: string; end: string } {
 
 interface PeriodPreset {
   id: string;
-  label: string;
+  labelEn: string;
+  labelAr: string;
   getRange: () => { start: string; end: string };
 }
 
 const PERIOD_PRESETS: PeriodPreset[] = [
   {
     id: 'today',
-    label: 'Today',
+    labelEn: 'Today',
+    labelAr: 'اليوم',
     getRange: () => {
       const now = new Date();
       return {
@@ -69,7 +79,8 @@ const PERIOD_PRESETS: PeriodPreset[] = [
   },
   {
     id: 'last-6h',
-    label: 'Last 6 Hours',
+    labelEn: 'Last 6 Hours',
+    labelAr: 'آخر 6 ساعات',
     getRange: () => {
       const now = new Date();
       return {
@@ -80,7 +91,8 @@ const PERIOD_PRESETS: PeriodPreset[] = [
   },
   {
     id: 'last-24h',
-    label: 'Last 24 Hours',
+    labelEn: 'Last 24 Hours',
+    labelAr: 'آخر 24 ساعة',
     getRange: () => {
       const now = new Date();
       return {
@@ -91,7 +103,8 @@ const PERIOD_PRESETS: PeriodPreset[] = [
   },
   {
     id: 'last-7d',
-    label: 'Last 7 Days',
+    labelEn: 'Last 7 Days',
+    labelAr: 'آخر 7 أيام',
     getRange: () => {
       const now = new Date();
       return {
@@ -102,7 +115,8 @@ const PERIOD_PRESETS: PeriodPreset[] = [
   },
   {
     id: 'last-30d',
-    label: 'Last 30 Days',
+    labelEn: 'Last 30 Days',
+    labelAr: 'آخر 30 يومًا',
     getRange: () => {
       const now = new Date();
       return {
@@ -113,7 +127,8 @@ const PERIOD_PRESETS: PeriodPreset[] = [
   },
   {
     id: 'this-month',
-    label: 'This Month',
+    labelEn: 'This Month',
+    labelAr: 'هذا الشهر',
     getRange: () => {
       const now = new Date();
       return {
@@ -129,8 +144,10 @@ export function DateTimePeriodPicker({
   endDateTime,
   onChange,
   className,
-  ariaLabel = 'Select date and time period',
+  ariaLabel,
 }: DateTimePeriodPickerProps) {
+  const { lang, t } = useTranslation();
+  const isAr = lang === 'ar';
   const [open, setOpen] = useState(false);
   const [activePreset, setActivePreset] = useState<string>('today');
   const [draftStart, setDraftStart] = useState(startDateTime);
@@ -191,7 +208,7 @@ export function DateTimePeriodPicker({
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
-        aria-label={ariaLabel}
+        aria-label={ariaLabel ?? (isAr ? 'اختر الفترة الزمنية بالتاريخ والوقت' : 'Select date and time period')}
         aria-expanded={open}
         aria-haspopup="dialog"
         className={cn(
@@ -202,7 +219,7 @@ export function DateTimePeriodPicker({
       >
         <CalendarClock className="h-4 w-4 shrink-0 text-ocean-strong" aria-hidden="true" />
         <span className="whitespace-nowrap">
-          {formatDateTimePeriod(startDateTime, endDateTime)}
+          {formatDateTimePeriod(startDateTime, endDateTime, lang)}
         </span>
         <ChevronDown
           className={cn(
@@ -216,11 +233,11 @@ export function DateTimePeriodPicker({
       {open ? (
         <div
           role="dialog"
-          aria-label="Date and time period selector"
-          className="absolute left-0 z-30 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-card border border-line bg-white p-4 shadow-lift animate-fadeIn sm:w-[26rem]"
+          aria-label={isAr ? 'اختيار الفترة الزمنية' : 'Date and time period selector'}
+          className="absolute start-0 z-30 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-card border border-line bg-white p-4 shadow-lift animate-fadeIn sm:w-[26rem]"
         >
           <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
-            Quick Time Periods
+            {isAr ? 'فترات زمنية سريعة' : 'Quick Time Periods'}
           </p>
           <div className="mt-2 flex flex-wrap gap-1.5">
             {PERIOD_PRESETS.map((preset) => {
@@ -237,7 +254,7 @@ export function DateTimePeriodPicker({
                       : 'bg-gray-50 text-ink-muted hover:bg-gray-100 hover:text-ink'
                   )}
                 >
-                  {preset.label}
+                  {isAr ? preset.labelAr : preset.labelEn}
                 </button>
               );
             })}
@@ -245,11 +262,11 @@ export function DateTimePeriodPicker({
 
           <div className="mt-4 border-t border-line/70 pt-3">
             <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
-              Custom Period
+              {isAr ? 'فترة مخصصة' : 'Custom Period'}
             </p>
             <div className="mt-2.5 space-y-2.5">
               <label className="flex flex-col gap-1 text-xs font-medium text-ink-muted">
-                From (Date &amp; Time)
+                {isAr ? 'من (التاريخ والوقت)' : 'From (Date & Time)'}
                 <input
                   type="datetime-local"
                   value={draftStart}
@@ -259,7 +276,7 @@ export function DateTimePeriodPicker({
               </label>
 
               <label className="flex flex-col gap-1 text-xs font-medium text-ink-muted">
-                To (Date &amp; Time)
+                {isAr ? 'إلى (التاريخ والوقت)' : 'To (Date & Time)'}
                 <input
                   type="datetime-local"
                   value={draftEnd}
@@ -275,14 +292,14 @@ export function DateTimePeriodPicker({
                 onClick={() => setOpen(false)}
                 className="rounded-btn px-3 py-1.5 text-xs font-medium text-ink-muted hover:bg-gray-100 hover:text-ink"
               >
-                Cancel
+                {t.common.cancel}
               </button>
               <button
                 type="button"
                 onClick={handleApply}
                 className="rounded-btn bg-ocean-strong px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-royal"
               >
-                Apply Period
+                {isAr ? 'تطبيق الفترة' : 'Apply Period'}
               </button>
             </div>
           </div>

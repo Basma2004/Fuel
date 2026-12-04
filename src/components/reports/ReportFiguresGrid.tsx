@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { AreaChart } from '@/components/charts';
+import { useTranslation } from '@/components/providers/LanguageProvider';
 import type { TimeSeriesDataPoint } from '@/types';
 
 export interface ReportFiguresSeries {
@@ -26,13 +27,20 @@ export function ReportFiguresGrid({
   subtitle,
   loading = false,
 }: ReportFiguresGridProps) {
+  const { lang } = useTranslation();
+  const isAr = lang === 'ar';
+
   return (
     <section
-      aria-label="Report figures for operating hours, distance, fuel rate, refueling, leaks, and costs"
+      aria-label={
+        isAr
+          ? 'الرسوم البيانية لساعات التشغيل والمسافة ومعدل الوقود والتزود والتسريب والتكاليف'
+          : 'Report figures for operating hours, distance, fuel rate, refueling, leaks, and costs'
+      }
       className="grid grid-cols-1 gap-6 lg:grid-cols-2"
     >
       <AreaChart
-        title="Operating Hours"
+        title={isAr ? 'ساعات التشغيل' : 'Operating Hours'}
         subtitle={subtitle}
         data={series.operatingHours}
         color="#2A7EBD"
@@ -41,7 +49,7 @@ export function ReportFiguresGrid({
         loading={loading}
       />
       <AreaChart
-        title="Total Distance"
+        title={isAr ? 'إجمالي المسافة' : 'Total Distance'}
         subtitle={subtitle}
         data={series.totalDistance}
         color="#48B0B8"
@@ -50,7 +58,7 @@ export function ReportFiguresGrid({
         loading={loading}
       />
       <AreaChart
-        title="Fuel Rate (km/L)"
+        title={isAr ? 'معدل استهلاك الوقود (كم/لتر)' : 'Fuel Rate (km/L)'}
         subtitle={subtitle}
         data={series.fuelRateKmPerL}
         color="#1E6A4C"
@@ -59,7 +67,7 @@ export function ReportFiguresGrid({
         loading={loading}
       />
       <AreaChart
-        title="Refueling Count"
+        title={isAr ? 'عدد عمليات التزود' : 'Refueling Count'}
         subtitle={subtitle}
         data={series.refuelCount}
         color="#283A88"
@@ -68,7 +76,7 @@ export function ReportFiguresGrid({
         loading={loading}
       />
       <AreaChart
-        title="Total Refueled"
+        title={isAr ? 'إجمالي الوقود المُزوَّد' : 'Total Refueled'}
         subtitle={subtitle}
         data={series.totalRefueledLiters}
         color="#329BCF"
@@ -77,7 +85,7 @@ export function ReportFiguresGrid({
         loading={loading}
       />
       <AreaChart
-        title="Fuel Leak"
+        title={isAr ? 'تسريب الوقود' : 'Fuel Leak'}
         subtitle={subtitle}
         data={series.leakedLiters}
         color="#C2413A"
@@ -86,7 +94,7 @@ export function ReportFiguresGrid({
         loading={loading}
       />
       <AreaChart
-        title="Total Refuel Cost"
+        title={isAr ? 'إجمالي تكلفة التزود' : 'Total Refuel Cost'}
         subtitle={subtitle}
         data={series.totalRefuelCostEgp}
         color="#C98A1B"
@@ -95,7 +103,7 @@ export function ReportFiguresGrid({
         loading={loading}
       />
       <AreaChart
-        title="Total Leak Cost"
+        title={isAr ? 'إجمالي تكلفة التسريب' : 'Total Leak Cost'}
         subtitle={subtitle}
         data={series.totalLeakCostEgp}
         color="#991B1B"

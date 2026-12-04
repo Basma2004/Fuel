@@ -12,6 +12,7 @@ import {
   YAxis,
 } from 'recharts';
 import { useTranslation } from '@/components/providers/LanguageProvider';
+import { localizeDateString, type Language } from '@/lib/i18n';
 import type { TimeSeriesDataPoint } from '@/types';
 import { formatCurrency, formatEgp, formatNumber } from '@/lib/utils';
 import { ChartCard } from './ChartCard';
@@ -64,80 +65,95 @@ interface CustomTooltipProps {
   valueType: AreaChartValueType;
   color: string;
   units: UnitLabels;
+  lang: Language;
 }
 
 function isDateTimeString(raw: string): boolean {
   return raw.includes('T');
 }
 
-function formatDateLabel(isoDate: string): string {
+function formatDateLabel(isoDate: string, lang: Language): string {
   try {
     const parsed = parseISO(isoDate);
-    if (!isValid(parsed)) return isoDate;
+    if (!isValid(parsed)) return localizeDateString(isoDate, lang);
     if (isDateTimeString(isoDate)) {
       return format(parsed, 'HH:mm');
     }
-    return format(parsed, 'MMM d');
+    return localizeDateString(format(parsed, 'MMM d'), lang);
   } catch {
-    return isoDate;
+    return localizeDateString(isoDate, lang);
   }
 }
 
-function formatFullDateLabel(isoDate: string): string {
+function formatFullDateLabel(isoDate: string, lang: Language): string {
   try {
     const parsed = parseISO(isoDate);
-    if (!isValid(parsed)) return isoDate;
+    if (!isValid(parsed)) return localizeDateString(isoDate, lang);
     if (isDateTimeString(isoDate)) {
-      return format(parsed, 'dd MMM yyyy, hh:mm a');
+      return localizeDateString(format(parsed, 'dd MMM yyyy, hh:mm a'), lang);
     }
-    return format(parsed, 'dd MMM yyyy');
+    return localizeDateString(format(parsed, 'dd MMM yyyy'), lang);
   } catch {
-    return isoDate;
+    return localizeDateString(isoDate, lang);
   }
 }
 
-function formatYAxisTick(value: number, valueType: AreaChartValueType): string {
+function formatYAxisTick(
+  value: number,
+  valueType: AreaChartValueType,
+  lang: Language
+): string {
+  const isAr = lang === 'ar';
+  const egp = isAr ? 'ج.م' : 'EGP';
+  const kSuffix = isAr ? 'ألف' : 'k';
+  const mSuffix = isAr ? 'م' : 'M';
   if (valueType === 'currency') {
     if (value >= 100000) return `₹${(value / 100000).toFixed(1)}L`;
     if (value >= 1000) return `₹${Math.round(value / 1000)}k`;
     return `₹${value}`;
   }
   if (valueType === 'egp') {
-    if (value >= 1000000) return `EGP ${(value / 1000000).toFixed(1)}M`;
-    if (value >= 1000) return `EGP ${(value / 1000).toFixed(1)}k`;
-    return `EGP ${Math.round(value)}`;
+    if (value >= 1000000) return `${egp} ${(value / 1000000).toFixed(1)}${mSuffix}`;
+    if (value >= 1000) return `${egp} ${(value / 1000).toFixed(1)}${kSuffix}`;
+    return `${egp} ${Math.round(value)}`;
   }
   if (valueType === 'egpPerKm') {
-    return `EGP ${value.toFixed(2)}`;
+    return `${egp} ${value.toFixed(2)}`;
   }
   if (valueType === 'egpPerHr') {
-    return `EGP ${Math.round(value)}`;
+    return `${egp} ${Math.round(value)}`;
   }
   if (valueType === 'kmPerL' || valueType === 'lPer100km') {
     return Number.isInteger(value) ? String(value) : value.toFixed(1);
   }
   if (valueType === 'hours') {
-    if (value >= 1000) return `${(value / 1000).toFixed(1)}k`;
-    return `${Math.round(value)}h`;
+    if (value >= 1000) return `${(value / 1000).toFixed(1)}${kSuffix}`;
+    return isAr ? `${Math.round(value)} س` : `${Math.round(value)}h`;
   }
-  if (value >= 1000) return `${(value / 1000).toFixed(1)}k`;
+  if (value >= 1000) return `${(value / 1000).toFixed(1)}${kSuffix}`;
   return String(Math.round(value));
 }
 
 function formatValueWithUnit(
   value: number,
   valueType: AreaChartValueType,
-  units: UnitLabels
+  units: UnitLabels,
+  lang: Language
 ): string {
+  const isAr = lang === 'ar';
   switch (valueType) {
     case 'currency':
       return formatCurrency(value);
     case 'egp':
-      return formatEgp(value);
+      return formatEgp(value, 0, lang);
     case 'egpPerKm':
-      return `EGP ${value.toFixed(2)}/km`;
+      return isAr
+        ? `ج.م ${value.toFixed(2)}/كم`
+        : `EGP ${value.toFixed(2)}/km`;
     case 'egpPerHr':
-      return `EGP ${value.toFixed(2)}/hr`;
+      return isAr
+        ? `ج.م ${value.toFixed(2)}/ساعة`
+        : `EGP ${value.toFixed(2)}/hr`;
     case 'liters':
       return `${formatNumber(value)} ${units.ltr}`;
     case 'hours':
@@ -153,15 +169,18 @@ function formatValueWithUnit(
   }
 }
 
-function AreaTooltip({ active, payload, valueType, color, units }: CustomTooltipProps) {
+function AreaTooltip({ active, payload, valueType, color, units, lang }: CustomTooltipProps) {
   if (!active || !payload || payload.length === 0) return null;
 
   const point = payload[0];
   const rawVal = Number(point.value ?? 0);
-  const formatted = formatValueWithUnit(rawVal, valueType, units);
+  const formatted = formatValueWithUnit(rawVal, valueType, units, lang);
 
   return (
-    <div className="rounded-xl border border-line bg-white px-3.5 py-2.5 shadow-panel">
+    <div
+      dir={lang === 'ar' ? 'rtl' : 'ltr'}
+      className="rounded-xl border border-line bg-white px-3.5 py-2.5 shadow-panel"
+    >
       <p className="text-xs font-medium text-ink-muted">{point.payload?.fullLabel}</p>
       <div className="mt-1 flex items-center gap-2">
         <span
@@ -186,7 +205,8 @@ export function AreaChart({
   loading = false,
   className,
 }: AreaChartProps) {
-  const { t } = useTranslation();
+  const { lang, t } = useTranslation();
+  const isAr = lang === 'ar';
   const [timeframe, setTimeframe] = useState<'daily' | 'weekly'>('daily');
   const rawId = useId();
   const gradientId = `area-grad-${rawId.replace(/:/g, '')}`;
@@ -223,8 +243,8 @@ export function AreaChart({
   const chartData = useMemo<ChartPoint[]>(() => {
     if (!showTimeframeToggle || timeframe === 'daily') {
       return data.map((point) => ({
-        label: formatDateLabel(point.date),
-        fullLabel: formatFullDateLabel(point.date),
+        label: formatDateLabel(point.date, lang),
+        fullLabel: formatFullDateLabel(point.date, lang),
         value: point.value,
       }));
     }
@@ -246,19 +266,22 @@ export function AreaChart({
             : Math.round(sum);
 
       const groupNum = Math.floor(i / bucketSize) + 1;
-      const startLabel = formatDateLabel(slice[0].date);
-      const endLabel = formatDateLabel(slice[slice.length - 1].date);
+      const startLabel = formatDateLabel(slice[0].date, lang);
+      const endLabel = formatDateLabel(slice[slice.length - 1].date, lang);
+      const weekCode = isAr ? `أ${groupNum}` : `W${groupNum}`;
 
       buckets.push({
-        label: isIntraday ? `${startLabel}–${endLabel}` : `W${groupNum}`,
+        label: isIntraday ? `${startLabel}–${endLabel}` : weekCode,
         fullLabel: isIntraday
-          ? `${formatFullDateLabel(slice[0].date)} – ${formatDateLabel(slice[slice.length - 1].date)}`
-          : `W${groupNum} (${startLabel} – ${endLabel})`,
+          ? `${formatFullDateLabel(slice[0].date, lang)} – ${formatDateLabel(slice[slice.length - 1].date, lang)}`
+          : `${weekCode} (${startLabel} – ${endLabel})`,
         value: aggregated,
       });
     }
     return buckets;
-  }, [data, timeframe, showTimeframeToggle, effectiveAggregation, valueType]);
+  }, [data, timeframe, showTimeframeToggle, effectiveAggregation, valueType, lang, isAr]);
+
+  const activeTimeframeLabel = timeframe === 'weekly' ? t.dashboard.weekly : t.dashboard.daily;
 
   return (
     <ChartCard
@@ -272,7 +295,11 @@ export function AreaChart({
           : undefined
       }
       loading={loading}
-      ariaLabel={showTimeframeToggle ? `${title} (${timeframe} view)` : title}
+      ariaLabel={
+        showTimeframeToggle
+          ? `${title} (${activeTimeframeLabel})`
+          : title
+      }
       className={className}
     >
       <div dir="ltr" className="w-full">
@@ -298,12 +325,16 @@ export function AreaChart({
               axisLine={false}
               width={
                 valueType === 'egp' || valueType === 'egpPerKm' || valueType === 'egpPerHr'
-                  ? 72
+                  ? 76
                   : 56
               }
-              tickFormatter={(val: number) => formatYAxisTick(val, valueType)}
+              tickFormatter={(val: number) => formatYAxisTick(val, valueType, lang)}
             />
-            <Tooltip content={<AreaTooltip valueType={valueType} color={color} units={units} />} />
+            <Tooltip
+              content={
+                <AreaTooltip valueType={valueType} color={color} units={units} lang={lang} />
+              }
+            />
             <Area
               type="monotone"
               dataKey="value"
@@ -321,14 +352,18 @@ export function AreaChart({
         <caption>{title}</caption>
         <thead>
           <tr>
-            <th scope="col">Period</th>
+            <th scope="col">{isAr ? 'الفترة' : 'Period'}</th>
             <th scope="col">
               {valueType === 'currency' ||
               valueType === 'egp' ||
               valueType === 'egpPerKm' ||
               valueType === 'egpPerHr'
-                ? 'Cost'
-                : 'Value'}
+                ? isAr
+                  ? 'التكلفة'
+                  : 'Cost'
+                : isAr
+                  ? 'القيمة'
+                  : 'Value'}
             </th>
           </tr>
         </thead>
@@ -336,7 +371,7 @@ export function AreaChart({
           {chartData.map((point) => (
             <tr key={point.fullLabel}>
               <td>{point.fullLabel}</td>
-              <td>{formatValueWithUnit(point.value, valueType, units)}</td>
+              <td>{formatValueWithUnit(point.value, valueType, units, lang)}</td>
             </tr>
           ))}
         </tbody>

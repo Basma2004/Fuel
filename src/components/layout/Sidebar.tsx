@@ -39,6 +39,48 @@ function SidebarContent({
 }: SidebarContentProps) {
   const pathname = usePathname() ?? '/';
   const { lang, isRTL, t } = useTranslation();
+  const isAr = lang === 'ar';
+  const sectionNotifications = useAppStore((s) => s.sectionNotifications);
+
+  const getNotificationForPath = (path: string): { count: number; label?: string } => {
+    if (path === ROUTES.ALERTS) {
+      const count = sectionNotifications.alerts;
+      return {
+        count,
+        label:
+          count > 0
+            ? isAr
+              ? `${count} تنبيهات غير مقروءة`
+              : `${count} unread ${count === 1 ? 'alert' : 'alerts'}`
+            : undefined,
+      };
+    }
+    if (path === ROUTES.REFUEL_REPORT) {
+      const count = sectionNotifications.refuels;
+      return {
+        count,
+        label:
+          count > 0
+            ? isAr
+              ? `${count} عمليات تزود نشطة`
+              : `${count} active ${count === 1 ? 'refuel alert' : 'refuel alerts'}`
+            : undefined,
+      };
+    }
+    if (path === ROUTES.LEAK_REPORT) {
+      const count = sectionNotifications.leaks;
+      return {
+        count,
+        label:
+          count > 0
+            ? isAr
+              ? `${count} تسريبات نشطة`
+              : `${count} active ${count === 1 ? 'leak alert' : 'leak alerts'}`
+            : undefined,
+      };
+    }
+    return { count: 0 };
+  };
 
   return (
     <div className="flex h-full flex-col bg-white">
@@ -65,7 +107,7 @@ function SidebarContent({
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src="/api/brand/fox-logo"
+              src="/live-monitoring-dashboard/fox-logo.png"
               alt={t.brand.name}
               className="h-full w-full object-contain"
             />
@@ -97,18 +139,23 @@ function SidebarContent({
       {/* Navigation items */}
       <nav aria-label="Primary navigation" className="flex-1 overflow-y-auto py-3">
         <ul className="space-y-0.5">
-          {NAV_ITEMS.map((item) => (
-            <li key={item.path}>
-              <SidebarItem
-                icon={item.icon}
-                label={getNavLabelByPath(item.path, lang)}
-                href={item.path}
-                isActive={isRouteActive(pathname, item.path)}
-                isCollapsed={isCollapsed && !isMobile}
-                onClick={onItemClick}
-              />
-            </li>
-          ))}
+          {NAV_ITEMS.map((item) => {
+            const notification = getNotificationForPath(item.path);
+            return (
+              <li key={item.path}>
+                <SidebarItem
+                  icon={item.icon}
+                  label={getNavLabelByPath(item.path, lang)}
+                  href={item.path}
+                  isActive={isRouteActive(pathname, item.path)}
+                  isCollapsed={isCollapsed && !isMobile}
+                  notificationCount={notification.count}
+                  notificationLabel={notification.label}
+                  onClick={onItemClick}
+                />
+              </li>
+            );
+          })}
         </ul>
       </nav>
 

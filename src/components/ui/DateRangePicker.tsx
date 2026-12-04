@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Calendar, ChevronDown } from 'lucide-react';
 import { format, parseISO, isValid } from 'date-fns';
 import { useTranslation } from '@/components/providers/LanguageProvider';
+import { localizeDateString, type Language } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
 export interface DateRangePickerProps {
@@ -22,11 +23,11 @@ const PRESETS = [
   { labelEn: 'Full Year 2025', labelAr: 'عام 2025 بالكامل', start: '2025-01-01', end: '2025-12-31' },
 ] as const;
 
-function formatDisplayDate(isoDate: string): string {
+function formatDisplayDate(isoDate: string, lang: Language): string {
   try {
     const parsed = parseISO(isoDate);
     if (!isValid(parsed)) return isoDate;
-    return format(parsed, 'dd MMM yyyy');
+    return localizeDateString(format(parsed, 'dd MMM yyyy'), lang);
   } catch {
     return isoDate;
   }
@@ -37,7 +38,7 @@ export function DateRangePicker({
   endDate,
   onChange,
   className,
-  ariaLabel = 'Select date range',
+  ariaLabel,
 }: DateRangePickerProps) {
   const { lang, t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -96,7 +97,7 @@ export function DateRangePicker({
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
-        aria-label={ariaLabel}
+        aria-label={ariaLabel ?? (lang === 'ar' ? 'اختر نطاق التاريخ' : 'Select date range')}
         aria-expanded={open}
         aria-haspopup="dialog"
         className={cn(
@@ -107,7 +108,7 @@ export function DateRangePicker({
       >
         <Calendar className="h-4 w-4 text-primary-500 shrink-0" aria-hidden="true" />
         <span className="whitespace-nowrap">
-          {formatDisplayDate(startDate)} - {formatDisplayDate(endDate)}
+          {formatDisplayDate(startDate, lang)} - {formatDisplayDate(endDate, lang)}
         </span>
         <ChevronDown
           className={cn(
@@ -121,7 +122,7 @@ export function DateRangePicker({
       {open ? (
         <div
           role="dialog"
-          aria-label="Date range selector"
+          aria-label={lang === 'ar' ? 'منتقي نطاق التاريخ' : 'Date range selector'}
           className="absolute start-0 z-30 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-card border border-line bg-white p-4 shadow-lift animate-fadeIn sm:w-80"
         >
           <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">

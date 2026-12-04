@@ -316,21 +316,23 @@ export function LiveMonitoringView() {
     if (summaryGroups.length === 0) return;
     setExporting(true);
     setTimeout(() => {
+      const isAr = lang === 'ar';
       const dateStamp = selectedDateTime ? selectedDateTime.replace(':', '-') : 'current';
       const lines: string[] = [
-        `Snapshot Date & Time,${escapeCsvCell(selectedDateTime || 'Current')}`,
-        `Total Active Vehicles,${activeVehiclesCount}`,
+        `${isAr ? 'التاريخ والوقت' : 'Snapshot Date & Time'},${escapeCsvCell(selectedDateTime || (isAr ? 'الحالي' : 'Current'))}`,
+        `${isAr ? 'إجمالي المركبات النشطة' : 'Total Active Vehicles'},${activeVehiclesCount}`,
         '',
-        'Category,Metric,Value,Change (%),Comparison',
+        isAr
+          ? 'الفئة,المؤشر,القيمة,نسبة التغيير (%),المقارنة'
+          : 'Category,Metric,Value,Change (%),Comparison',
       ];
       summaryGroups.forEach((group) => {
-        const groupTitle = lang === 'ar' ? group.titleAr : group.titleEn;
+        const groupTitle = isAr ? group.titleAr : group.titleEn;
         group.metrics.forEach((metric) => {
-          const metricTitle = lang === 'ar' ? metric.titleAr : metric.titleEn;
-          const displayVal =
-            lang === 'ar'
-              ? translateKpiValue(metric.id, metric.formattedValue, lang).replace(' hrs', ' ساعة')
-              : metric.formattedValue;
+          const metricTitle = isAr ? metric.titleAr : metric.titleEn;
+          const displayVal = isAr
+            ? translateKpiValue(metric.id, metric.formattedValue, lang).replace(' hrs', ' ساعة')
+            : metric.formattedValue;
           lines.push(
             [
               escapeCsvCell(groupTitle),
@@ -362,6 +364,7 @@ export function LiveMonitoringView() {
     }, 300);
   };
 
+  const isAr = lang === 'ar';
   const isMapActive =
     mapStatus.sourceMode === 'bundle' ||
     mapStatus.sourceMode === 'dev' ||
@@ -378,7 +381,7 @@ export function LiveMonitoringView() {
     >
       {/* 1. Unified Command Bar (Date/Time, Fleet Scope, Active Vehicles, Map Actions & Export) */}
       <section
-        aria-label="Live monitoring controls and fleet status"
+        aria-label={isAr ? 'عناصر تحكم المراقبة المباشرة وحالة الأسطول' : 'Live monitoring controls and fleet status'}
         className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-b border-line/70 bg-offwhite/60 px-4 py-3"
       >
         <div className="flex flex-wrap items-center gap-2.5">
@@ -404,7 +407,7 @@ export function LiveMonitoringView() {
           </div>
 
           <Select
-            aria-label="Vehicle Group"
+            aria-label={isAr ? 'مجموعة المركبات' : 'Vehicle Group'}
             value={filters.vehicleGroup}
             onChange={(e) => setVehicleGroup(e.target.value)}
             options={vehicleGroupOptions}
@@ -437,10 +440,14 @@ export function LiveMonitoringView() {
               className="border border-line/60 px-2.5 py-1"
             >
               {mapStatus.dashboardReady
-                ? 'GPS Live'
+                ? isAr
+                  ? 'GPS مباشر'
+                  : 'GPS Live'
                 : mapStatus.iframeLoaded
-                  ? 'Map Ready'
-                  : 'Syncing...'}
+                  ? isAr
+                    ? 'الخريطة جاهزة'
+                    : 'Map Ready'
+                  : t.liveMonitoring.syncing}
             </Badge>
           ) : null}
 
@@ -450,8 +457,8 @@ export function LiveMonitoringView() {
                 <button
                   type="button"
                   onClick={() => setMapReloadSignal((prev) => prev + 1)}
-                  title="Reload GPS map"
-                  aria-label="Reload GPS map"
+                  title={isAr ? 'إعادة تحميل خريطة GPS' : 'Reload GPS map'}
+                  aria-label={isAr ? 'إعادة تحميل خريطة GPS' : 'Reload GPS map'}
                   className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-white text-ink-muted transition-colors hover:bg-mist hover:text-ink"
                 >
                   <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
@@ -462,8 +469,8 @@ export function LiveMonitoringView() {
                     href={mapStatus.externalOpenUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    title="Open GPS dashboard in new tab"
-                    aria-label="Open GPS dashboard in new tab"
+                    title={isAr ? 'فتح لوحة GPS في نافذة جديدة' : 'Open GPS dashboard in new tab'}
+                    aria-label={isAr ? 'فتح لوحة GPS في نافذة جديدة' : 'Open GPS dashboard in new tab'}
                     className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-white text-ink-muted transition-colors hover:bg-mist hover:text-ink"
                   >
                     <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
@@ -477,13 +484,21 @@ export function LiveMonitoringView() {
               onClick={() => setIsFullscreen((prev) => !prev)}
               title={
                 isFullscreen
-                  ? 'Exit fullscreen (Esc)'
-                  : 'Expand cards and GPS map fullscreen'
+                  ? isAr
+                    ? 'الخروج من وضع ملء الشاشة (Esc)'
+                    : 'Exit fullscreen (Esc)'
+                  : isAr
+                    ? 'توسيع البطاقات وخريطة GPS بملء الشاشة'
+                    : 'Expand cards and GPS map fullscreen'
               }
               aria-label={
                 isFullscreen
-                  ? 'Exit fullscreen'
-                  : 'Expand cards and GPS map fullscreen'
+                  ? isAr
+                    ? 'الخروج من وضع ملء الشاشة'
+                    : 'Exit fullscreen'
+                  : isAr
+                    ? 'توسيع البطاقات وخريطة GPS بملء الشاشة'
+                    : 'Expand cards and GPS map fullscreen'
               }
               aria-pressed={isFullscreen}
               className={cn(
@@ -496,7 +511,7 @@ export function LiveMonitoringView() {
               {isFullscreen ? (
                 <>
                   <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Exit Fullscreen</span>
+                  <span>{isAr ? 'إنهاء ملء الشاشة' : 'Exit Fullscreen'}</span>
                 </>
               ) : (
                 <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -526,7 +541,7 @@ export function LiveMonitoringView() {
       {/* 2. Three High-Contrast Grouped Summary Cards */}
       {kpiLoading ? (
         <section
-          aria-label="Live Monitoring Summary Cards"
+          aria-label={isAr ? 'بطاقات ملخص المراقبة المباشرة' : 'Live Monitoring Summary Cards'}
           className={cn(
             'grid shrink-0 grid-cols-1 gap-4 border-b border-line/80 bg-offwhite/50 xl:grid-cols-3',
             isFullscreen ? 'p-3' : 'p-4'
@@ -541,7 +556,7 @@ export function LiveMonitoringView() {
                 <div className="h-7 w-7 animate-pulse rounded-lg bg-line/70" />
                 <div className="h-4 w-40 animate-pulse rounded bg-line/70" />
               </div>
-              <div className="grid grid-cols-2 divide-x divide-line/60 p-4">
+              <div className="grid grid-cols-2 divide-x divide-line/60 rtl:divide-x-reverse p-4">
                 <div className="space-y-2 pe-3">
                   <div className="h-3 w-24 animate-pulse rounded bg-mist" />
                   <div className="h-6 w-28 animate-pulse rounded bg-mist" />
@@ -568,7 +583,7 @@ export function LiveMonitoringView() {
         </div>
       ) : (
         <section
-          aria-label="Live Monitoring Summary Cards"
+          aria-label={isAr ? 'بطاقات ملخص المراقبة المباشرة' : 'Live Monitoring Summary Cards'}
           className={cn(
             'grid shrink-0 grid-cols-1 border-b border-line/80 bg-offwhite/50 xl:grid-cols-3',
             isFullscreen ? 'gap-3 p-3' : 'gap-4 p-4'

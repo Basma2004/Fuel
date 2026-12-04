@@ -27,11 +27,16 @@ export function formatCurrency(value: number, decimals: number = 0): string {
 
 /**
  * Formats a numeric value in Egyptian Pounds (EGP).
- * Example: formatEgp(2865430) => "EGP 2,865,430"
+ * Example: formatEgp(2865430) => "EGP 2,865,430" (EN) or "ج.م 2,865,430" (AR)
  */
-export function formatEgp(value: number, decimals: number = 0): string {
+export function formatEgp(
+  value: number,
+  decimals: number = 0,
+  lang: 'en' | 'ar' = 'en'
+): string {
+  const unit = lang === 'ar' ? 'ج.م' : 'EGP';
   if (!Number.isFinite(value)) {
-    return 'EGP 0';
+    return `${unit} 0`;
   }
   const isNegative = value < 0;
   const formatted = new Intl.NumberFormat('en-US', {
@@ -39,7 +44,7 @@ export function formatEgp(value: number, decimals: number = 0): string {
     maximumFractionDigits: decimals,
   }).format(Math.abs(value));
 
-  return isNegative ? `-EGP ${formatted}` : `EGP ${formatted}`;
+  return isNegative ? `-${unit} ${formatted}` : `${unit} ${formatted}`;
 }
 
 /**

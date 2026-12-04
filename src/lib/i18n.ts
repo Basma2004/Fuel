@@ -1349,8 +1349,8 @@ export const DICTIONARY: Record<Language, TranslationTree> = {
       searchPlaceholder: 'ابحث بالمركبة أو رقم SIM أو الجهاز أو الشبكة...',
       quotaChartTitle: 'استهلاك حصة البيانات حسب المركبة (جيجابايت)',
       quotaChartSubtitle: 'المستهلك مقابل المتبقي من باقة البيانات لأعلى الشرائح استخدامًا',
-      consumedGbSeries: 'المستهلك (GB)',
-      remainingGbSeries: 'المتبقي (GB)',
+      consumedGbSeries: 'المستهلك (جيجابايت)',
+      remainingGbSeries: 'المتبقي (جيجابايت)',
       healthChartTitle: 'حالة الباقات والاتصال',
       healthChartSubtitle: 'توزيع حالة الاشتراكات ونسبة اتصال أجهزة المودم',
       modemConnectivityRatio: 'نسبة اتصال المودم',
@@ -1517,6 +1517,32 @@ export function translateMonthLabel(monthLabel: string, lang: Language): string 
   const parts = monthLabel.split(' ');
   const translatedMonth = MONTHS_AR[parts[0]] ?? parts[0];
   return parts.length > 1 ? `${translatedMonth} ${parts.slice(1).join(' ')}` : translatedMonth;
+}
+
+const MONTH_REPLACE_REGEX =
+  /\b(January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/g;
+
+/**
+ * Localizes any date-fns formatted English string (months + AM/PM + Week labels) to Arabic when lang === 'ar'.
+ */
+export function localizeDateString(formatted: string, lang: Language): string {
+  if (lang === 'en') return formatted;
+  return formatted
+    .replace(MONTH_REPLACE_REGEX, (m) => MONTHS_AR[m] ?? m)
+    .replace(/\bAM\b/g, 'ص')
+    .replace(/\bPM\b/g, 'م')
+    .replace(/\bWeek\s+(\d+)\b/gi, 'الأسبوع $1')
+    .replace(/\bW(\d+)\b/g, 'أ$1');
+}
+
+/**
+ * Translates common vehicle group labels including "All Vehicle Groups".
+ */
+export function translateGroupOption(group: string, lang: Language): string {
+  if (group === 'all') {
+    return lang === 'ar' ? 'جميع مجموعات المركبات' : 'All Vehicle Groups';
+  }
+  return translateFleetGroup(group, lang);
 }
 
 export function getNavLabelByPath(path: string, lang: Language): string {

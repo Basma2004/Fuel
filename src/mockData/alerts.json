@@ -7,7 +7,8 @@
       "timestamp": "2025-05-31T08:45:00Z",
       "status": "unacknowledged",
       "message": "Abnormal fuel drop of 28.4 L detected while stationary at Pune Depot.",
-      "severity": "high"
+      "severity": "high",
+      "linkedLeakId": "LEAK-2025-0531-01"
     },
     {
       "id": "ALT-1031",
@@ -45,10 +46,31 @@
       "id": "ALT-1003",
       "type": "refuel",
       "vehicleNo": "MH12AB1234",
-      "timestamp": "2025-05-31T07:30:00Z",
-      "status": "acknowledged",
-      "message": "Refueled +92.5 L at HPCL Highway Station, NH48.",
-      "severity": "low"
+      "timestamp": "2025-05-31T08:25:00Z",
+      "status": "unacknowledged",
+      "message": "Refueled +200.0 L at TotalEnergies, Cairo Ring Road, Gate 4.",
+      "severity": "low",
+      "linkedRefuelId": "RFL-2025-0531-01"
+    },
+    {
+      "id": "ALT-1043",
+      "type": "refuel",
+      "vehicleNo": "GJ01EF9012",
+      "timestamp": "2025-05-31T13:15:00Z",
+      "status": "unacknowledged",
+      "message": "Refueled +105.0 L at TAQA Arabia, 10th of Ramadan Industrial Zone.",
+      "severity": "low",
+      "linkedRefuelId": "RFL-2025-0531-03"
+    },
+    {
+      "id": "ALT-1044",
+      "type": "refuel",
+      "vehicleNo": "WB02QR3344",
+      "timestamp": "2025-05-30T15:05:00Z",
+      "status": "unacknowledged",
+      "message": "Refueled +110.0 L at Misr Petroleum, Ain Sokhna Port Corridor.",
+      "severity": "low",
+      "linkedRefuelId": "RFL-2025-0530-03"
     },
     {
       "id": "ALT-1004",
@@ -66,7 +88,8 @@
       "timestamp": "2025-05-30T22:18:00Z",
       "status": "unacknowledged",
       "message": "Sudden fuel decrease of 34.0 L detected over 6 minutes on Jaipur Bypass.",
-      "severity": "high"
+      "severity": "high",
+      "linkedLeakId": "LEAK-2025-0530-01"
     },
     {
       "id": "ALT-1006",
@@ -84,7 +107,8 @@
       "timestamp": "2025-05-30T17:15:00Z",
       "status": "acknowledged",
       "message": "Refueled +54.0 L at IndianOil Fleet Point, Gurugram.",
-      "severity": "low"
+      "severity": "low",
+      "linkedRefuelId": "RFL-2025-0530-02"
     },
     {
       "id": "ALT-1008",
@@ -93,7 +117,8 @@
       "timestamp": "2025-05-30T15:05:00Z",
       "status": "unacknowledged",
       "message": "Unexplained 22.8 L fuel drop detected near Surat Industrial Yard.",
-      "severity": "high"
+      "severity": "high",
+      "linkedLeakId": "LEAK-2025-0528-01"
     },
     {
       "id": "ALT-1009",
@@ -120,7 +145,8 @@
       "timestamp": "2025-05-30T09:10:00Z",
       "status": "acknowledged",
       "message": "Refueled +48.2 L at BPCL Express Outlet, Chennai.",
-      "severity": "low"
+      "severity": "low",
+      "linkedRefuelId": "RFL-2025-0528-02"
     },
     {
       "id": "ALT-1012",
@@ -129,7 +155,8 @@
       "timestamp": "2025-05-29T23:50:00Z",
       "status": "unacknowledged",
       "message": "Potential fuel theft: 31.5 L drop during overnight halt.",
-      "severity": "high"
+      "severity": "high",
+      "linkedLeakId": "LEAK-2025-0529-01"
     },
     {
       "id": "ALT-1013",
@@ -156,7 +183,8 @@
       "timestamp": "2025-05-29T14:04:00Z",
       "status": "acknowledged",
       "message": "Refueled +42.0 L at Reliance Petrol Pump, Lucknow.",
-      "severity": "low"
+      "severity": "low",
+      "linkedRefuelId": "RFL-2025-0524-01"
     },
     {
       "id": "ALT-1016",
@@ -165,7 +193,8 @@
       "timestamp": "2025-05-29T11:27:00Z",
       "status": "unacknowledged",
       "message": "Rapid fuel decrease of 19.6 L recorded with engine off.",
-      "severity": "high"
+      "severity": "high",
+      "linkedLeakId": "LEAK-2025-0527-01"
     },
     {
       "id": "ALT-1017",
@@ -183,7 +212,8 @@
       "timestamp": "2025-05-28T20:15:00Z",
       "status": "acknowledged",
       "message": "Refueled +38.5 L at Shell Station, Bengaluru.",
-      "severity": "low"
+      "severity": "low",
+      "linkedRefuelId": "RFL-2025-0515-01"
     },
     {
       "id": "ALT-1019",
@@ -201,7 +231,8 @@
       "timestamp": "2025-05-28T14:30:00Z",
       "status": "acknowledged",
       "message": "Abnormal fuel drop of 24.1 L detected; inspected for sensor spike.",
-      "severity": "high"
+      "severity": "high",
+      "linkedLeakId": "LEAK-2025-0523-01"
     },
     {
       "id": "ALT-1021",
@@ -219,7 +250,8 @@
       "timestamp": "2025-05-27T21:05:00Z",
       "status": "acknowledged",
       "message": "Refueled +145.0 L at Nayara Energy Highway Plaza.",
-      "severity": "low"
+      "severity": "low",
+      "linkedRefuelId": "RFL-2025-0528-01"
     },
     {
       "id": "ALT-1023",
@@ -246,7 +278,8 @@
       "timestamp": "2025-05-27T09:55:00Z",
       "status": "unacknowledged",
       "message": "Sudden 26.0 L decrease logged during layover in Howrah.",
-      "severity": "high"
+      "severity": "high",
+      "linkedLeakId": "LEAK-2025-0531-02"
     },
     {
       "id": "ALT-1026",
@@ -255,7 +288,8 @@
       "timestamp": "2025-05-26T19:10:00Z",
       "status": "acknowledged",
       "message": "Refueled +132.0 L at IOCL Freight Corridor Station.",
-      "severity": "low"
+      "severity": "low",
+      "linkedRefuelId": "RFL-2025-0529-01"
     },
     {
       "id": "ALT-1027",
@@ -282,7 +316,8 @@
       "timestamp": "2025-05-25T16:40:00Z",
       "status": "acknowledged",
       "message": "Refueled +160.0 L at HPCL Udaipur Bypass.",
-      "severity": "low"
+      "severity": "low",
+      "linkedRefuelId": "RFL-2025-0527-01"
     },
     {
       "id": "ALT-1030",

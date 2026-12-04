@@ -292,6 +292,7 @@ export function LiveMonitoringDashboardEmbed({
     setInternalReloadCounter((prev) => prev + 1);
   };
 
+  const isAr = lang === 'ar';
   const isActiveEmbed =
     sourceMode === 'bundle' || sourceMode === 'dev' || sourceMode === 'custom';
 
@@ -306,7 +307,7 @@ export function LiveMonitoringDashboardEmbed({
       ) : null}
 
       <div
-        aria-label="Live Monitoring GPS Dashboard"
+        aria-label={isAr ? 'لوحة خريطة GPS للمراقبة المباشرة' : 'Live Monitoring GPS Dashboard'}
         className={cn(
           'flex flex-col overflow-hidden bg-white',
           isExpanded
@@ -324,7 +325,7 @@ export function LiveMonitoringDashboardEmbed({
           <div className="flex items-center justify-between gap-3 border-b border-line/80 bg-offwhite/70 px-4 py-2.5">
             <div className="flex items-center gap-2">
               <span className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
-                Live GPS Map Workspace
+                {isAr ? 'مساحة عمل خريطة GPS المباشرة' : 'Live GPS Map Workspace'}
               </span>
               {isActiveEmbed ? (
                 <Badge
@@ -333,7 +334,17 @@ export function LiveMonitoringDashboardEmbed({
                   dot
                   pulse={dashboardReady || iframeLoaded}
                 >
-                  {dashboardReady ? 'Synced' : iframeLoaded ? 'Loaded' : 'Loading...'}
+                  {dashboardReady
+                    ? isAr
+                      ? 'متزامن'
+                      : 'Synced'
+                    : iframeLoaded
+                      ? isAr
+                        ? 'تم التحميل'
+                        : 'Loaded'
+                      : isAr
+                        ? 'جارٍ التحميل...'
+                        : 'Loading...'}
                 </Badge>
               ) : null}
             </div>
@@ -344,8 +355,8 @@ export function LiveMonitoringDashboardEmbed({
                   <button
                     type="button"
                     onClick={handleReload}
-                    title="Reload map"
-                    aria-label="Reload map"
+                    title={isAr ? 'إعادة تحميل الخريطة' : 'Reload map'}
+                    aria-label={isAr ? 'إعادة تحميل الخريطة' : 'Reload map'}
                     className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-white text-ink-muted transition-colors hover:bg-mist hover:text-ink"
                   >
                     <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
@@ -355,8 +366,8 @@ export function LiveMonitoringDashboardEmbed({
                       href={externalOpenUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      title="Open in new tab"
-                      aria-label="Open in new tab"
+                      title={isAr ? 'فتح في نافذة جديدة' : 'Open in new tab'}
+                      aria-label={isAr ? 'فتح في نافذة جديدة' : 'Open in new tab'}
                       className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-white text-ink-muted transition-colors hover:bg-mist hover:text-ink"
                     >
                       <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
@@ -368,14 +379,30 @@ export function LiveMonitoringDashboardEmbed({
               <button
                 type="button"
                 onClick={() => setIsExpanded((prev) => !prev)}
-                title={isExpanded ? 'Exit fullscreen (Esc)' : 'Expand workspace'}
-                aria-label={isExpanded ? 'Exit fullscreen' : 'Expand workspace'}
+                title={
+                  isExpanded
+                    ? isAr
+                      ? 'الخروج من ملء الشاشة (Esc)'
+                      : 'Exit fullscreen (Esc)'
+                    : isAr
+                      ? 'توسيع مساحة العمل'
+                      : 'Expand workspace'
+                }
+                aria-label={
+                  isExpanded
+                    ? isAr
+                      ? 'الخروج من ملء الشاشة'
+                      : 'Exit fullscreen'
+                    : isAr
+                      ? 'توسيع مساحة العمل'
+                      : 'Expand workspace'
+                }
                 className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-white px-2.5 text-xs font-semibold text-ink transition-colors hover:bg-mist"
               >
                 {isExpanded ? (
                   <>
                     <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Exit Fullscreen</span>
+                    <span>{isAr ? 'إنهاء ملء الشاشة' : 'Exit Fullscreen'}</span>
                   </>
                 ) : (
                   <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -400,7 +427,9 @@ export function LiveMonitoringDashboardEmbed({
             <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
               <div className="h-8 w-8 animate-spin rounded-full border-2 border-line border-t-ocean-strong" />
               <p className="text-sm font-medium text-ink-muted">
-                Connecting to Live Monitoring Dashboard...
+                {isAr
+                  ? 'جارٍ الاتصال بلوحة المراقبة المباشرة...'
+                  : 'Connecting to Live Monitoring Dashboard...'}
               </p>
             </div>
           ) : isActiveEmbed && iframeSrc ? (
@@ -409,7 +438,9 @@ export function LiveMonitoringDashboardEmbed({
                 <div className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-offwhite/90">
                   <div className="h-8 w-8 animate-spin rounded-full border-2 border-line border-t-ocean-strong" />
                   <p className="text-sm font-medium text-ink-muted">
-                    Loading GPS Map &amp; Fleet Controls...
+                    {isAr
+                      ? 'جارٍ تحميل خريطة GPS وعناصر تحكم الأسطول...'
+                      : 'Loading GPS Map & Fleet Controls...'}
                   </p>
                 </div>
               ) : null}
@@ -419,7 +450,11 @@ export function LiveMonitoringDashboardEmbed({
                 ref={iframeRef}
                 id="awa-gps-frame"
                 src={iframeSrc}
-                title="Fox Company Live Monitoring GPS Dashboard"
+                title={
+                  isAr
+                    ? 'لوحة GPS للمراقبة المباشرة — شركة فوكس'
+                    : 'Fox Company Live Monitoring GPS Dashboard'
+                }
                 onLoad={() => {
                   setIframeLoaded(true);
                   hideEmbeddedNavbar();
@@ -437,22 +472,48 @@ export function LiveMonitoringDashboardEmbed({
                   <Terminal className="h-6 w-6" aria-hidden="true" />
                 </div>
                 <h3 className="mt-4 text-base font-bold text-ink">
-                  Build or Start the Live Monitoring Dashboard
+                  {isAr
+                    ? 'قم ببناء أو تشغيل لوحة المراقبة المباشرة'
+                    : 'Build or Start the Live Monitoring Dashboard'}
                 </h3>
                 <p className="mt-1.5 text-xs leading-relaxed text-ink-muted">
-                  The{' '}
-                  <code className="rounded bg-mist px-1.5 py-0.5 font-mono text-ink">
-                    Live Monitoring Dashboard
-                  </code>{' '}
-                  module is wired into this page, but its static bundle has not been built yet and
-                  its Vite dev server is not running on port 5173.
+                  {isAr ? (
+                    <>
+                      وحدة{' '}
+                      <code className="rounded bg-mist px-1.5 py-0.5 font-mono text-ink">
+                        Live Monitoring Dashboard
+                      </code>{' '}
+                      مربوطة بهذه الصفحة، ولكن لم يتم بناء الحزمة الثابتة بعد وخادم Vite التطويري لا
+                      يعمل على المنفذ 5173.
+                    </>
+                  ) : (
+                    <>
+                      The{' '}
+                      <code className="rounded bg-mist px-1.5 py-0.5 font-mono text-ink">
+                        Live Monitoring Dashboard
+                      </code>{' '}
+                      module is wired into this page, but its static bundle has not been built yet
+                      and its Vite dev server is not running on port 5173.
+                    </>
+                  )}
                 </p>
 
-                <div className="mt-4 rounded-xl border border-line bg-navy p-3.5 text-left font-mono text-xs text-white">
-                  <p className="text-white/60"># 1. Install &amp; build once into Next.js public/</p>
+                <div
+                  dir="ltr"
+                  className="mt-4 rounded-xl border border-line bg-navy p-3.5 text-left font-mono text-xs text-white"
+                >
+                  <p className="text-white/60">
+                    {isAr
+                      ? '# 1. تثبيت وبناء الحزمة مرة واحدة داخل مجلد public/'
+                      : '# 1. Install & build once into Next.js public/'}
+                  </p>
                   <p className="mt-1 text-turquoise">npm run setup:live-dashboard</p>
                   <p className="text-turquoise">npm run build:live-dashboard</p>
-                  <p className="mt-3 text-white/60"># Or run Vite live dev server (port 5173)</p>
+                  <p className="mt-3 text-white/60">
+                    {isAr
+                      ? '# أو تشغيل خادم Vite المباشر على المنفذ 5173'
+                      : '# Or run Vite live dev server (port 5173)'}
+                  </p>
                   <p className="mt-1 text-mint">npm run dev:live-dashboard</p>
                 </div>
 
@@ -463,10 +524,10 @@ export function LiveMonitoringDashboardEmbed({
                     onClick={detectAvailableSource}
                     leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
                   >
-                    Retry Connection
+                    {isAr ? 'إعادة المحاولة' : 'Retry Connection'}
                   </Button>
                   <Button variant="secondary" size="sm" onClick={handleUseDevServer}>
-                    Connect to localhost:5173
+                    {isAr ? 'الاتصال بـ localhost:5173' : 'Connect to localhost:5173'}
                   </Button>
                 </div>
               </div>

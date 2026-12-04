@@ -186,6 +186,8 @@ export interface AlertItem {
   planExpiryDate?: string;
   dataUsedGb?: number;
   dataLimitGb?: number;
+  linkedLeakId?: string;
+  linkedRefuelId?: string;
 }
 
 export interface AbnormalAlert {
@@ -294,6 +296,7 @@ export interface RefuelEventRow {
   totalCostEgp: number;
   receiptRef: string;
   resolutionStatus: RefuelResolutionStatus;
+  linkedAlertId?: string;
 }
 
 // ---- Leak Report (EGP) ----
@@ -315,6 +318,7 @@ export interface LeakIncidentRow {
   confidencePercent: number;
   resolutionStatus: LeakResolutionStatus;
   notes: string;
+  linkedAlertId?: string;
 }
 
 // ---- Mobile Usage Report ----
