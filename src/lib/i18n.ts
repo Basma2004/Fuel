@@ -417,6 +417,13 @@ export interface TranslationTree {
     modemStatusCard: string;
     onlineLabel: string;
     offlineLabel: string;
+    dataLimitCard: string;
+    nearLimitLabel: string;
+    withinLimitLabel: string;
+    dataLimitChartTitle: string;
+    dataLimitChartSubtitle: string;
+    dataLimitSeries: string;
+    limitThresholdLabel: string;
     allPlanStatuses: string;
     allConnectivity: string;
     allDeviceTypes: string;
@@ -868,6 +875,14 @@ export const DICTIONARY: Record<Language, TranslationTree> = {
       modemStatusCard: 'Online vs. Offline Modems',
       onlineLabel: 'Online',
       offlineLabel: 'Offline',
+      dataLimitCard: 'Data Limit',
+      nearLimitLabel: 'Near Limit',
+      withinLimitLabel: 'Within Limit',
+      dataLimitChartTitle: 'Data Limit Utilization by Vehicle (%)',
+      dataLimitChartSubtitle:
+        'Percentage of SIM mobile data limit consumed per vehicle vs. 85% alert threshold',
+      dataLimitSeries: 'Data Limit Used (%)',
+      limitThresholdLabel: '85% Limit Alert',
       allPlanStatuses: 'All Plan Statuses',
       allConnectivity: 'All Connectivity',
       allDeviceTypes: 'All Device Types',
@@ -1318,6 +1333,14 @@ export const DICTIONARY: Record<Language, TranslationTree> = {
       modemStatusCard: 'حالة المودم (متصل / غير متصل)',
       onlineLabel: 'متصل',
       offlineLabel: 'غير متصل',
+      dataLimitCard: 'حد البيانات',
+      nearLimitLabel: 'قرب الحد',
+      withinLimitLabel: 'ضمن الحد',
+      dataLimitChartTitle: 'نسبة استهلاك حد البيانات حسب المركبة (%)',
+      dataLimitChartSubtitle:
+        'نسبة استهلاك سعة بيانات شريحة SIM لكل مركبة مقارنة بحد التنبيه 85%',
+      dataLimitSeries: 'المستهلك من حد البيانات (%)',
+      limitThresholdLabel: 'تنبيه حد 85%',
       allPlanStatuses: 'جميع حالات الباقات',
       allConnectivity: 'جميع حالات الاتصال',
       allDeviceTypes: 'جميع أنواع الأجهزة',

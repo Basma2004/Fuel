@@ -143,6 +143,28 @@
     "totalFuelCostEgp": 19065
   },
   {
+    "driverId": "DRV-0071",
+    "driverName": "Dinesh Joshi",
+    "vehicleNo": "MP09EE2020",
+    "fleetGroup": "Group B",
+    "completedTrips": 88,
+    "totalDistanceKm": 7560,
+    "totalFuelConsumedLiters": 1285.7,
+    "efficiencyKmPerL": 5.88,
+    "totalFuelCostEgp": 19928
+  },
+  {
+    "driverId": "DRV-0064",
+    "driverName": "Venkatesh Reddy",
+    "vehicleNo": "AP28FF3030",
+    "fleetGroup": "Group A",
+    "completedTrips": 104,
+    "totalDistanceKm": 8460,
+    "totalFuelConsumedLiters": 1349.3,
+    "efficiencyKmPerL": 6.27,
+    "totalFuelCostEgp": 20914
+  },
+  {
     "driverId": "DRV-0033",
     "driverName": "Mahendra Singh",
     "vehicleNo": "RJ14MN6789",

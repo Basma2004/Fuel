@@ -1,11 +1,12 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { format, isValid, parseISO } from 'date-fns';
+import { differenceInMinutes, format, isValid, parseISO } from 'date-fns';
 import {
   CalendarClock,
   Check,
   Cpu,
+  Database,
   Download,
   FileJson,
   Radio,
@@ -24,6 +25,7 @@ import {
   Legend,
   Pie,
   PieChart,
+  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -35,12 +37,15 @@ import {
   Button,
   Card,
   DataTable,
+  DateTimePeriodPicker,
   ErrorState,
   Input,
   Pagination,
   ProgressBar,
   Select,
   Skeleton,
+  formatDateTimePeriod,
+  getDefaultTodayPeriod,
   type DataTableColumn,
 } from '@/components/ui';
 import { useExport, type ExportColumn } from '@/hooks/useExport';
@@ -135,6 +140,56 @@ function PlanDonutTooltip({ active, payload }: PlanDonutTooltipProps) {
   );
 }
 
+interface DataLimitTooltipProps {
+  active?: boolean;
+  payload?: Array<{
+    payload?: QuotaBarPoint;
+  }>;
+  consumedLabel: string;
+  remainingLabel: string;
+  limitLabel: string;
+}
+
+function DataLimitBarTooltip({
+  active,
+  payload,
+  consumedLabel,
+  remainingLabel,
+  limitLabel,
+}: DataLimitTooltipProps) {
+  if (!active || !payload || payload.length === 0 || !payload[0].payload) return null;
+  const point = payload[0].payload;
+  const statusColor =
+    point.usedPercent >= 90
+      ? 'text-danger-dark'
+      : point.usedPercent >= 75
+        ? 'text-warning-dark'
+        : 'text-success-dark';
+
+  return (
+    <div className="rounded-xl border border-line bg-white px-3.5 py-2.5 shadow-panel">
+      <div className="flex items-center justify-between gap-4">
+        <p className="font-mono text-xs font-bold text-ink">{point.vehicleNo}</p>
+        <span className={`text-xs font-bold ${statusColor}`}>{point.usedPercent}%</span>
+      </div>
+      <div className="mt-1.5 space-y-1 text-xs">
+        <div className="flex items-center justify-between gap-4">
+          <span className="text-ink-muted">{consumedLabel}</span>
+          <span className="font-semibold text-ink">{point.consumedGb.toFixed(2)} GB</span>
+        </div>
+        <div className="flex items-center justify-between gap-4">
+          <span className="text-ink-muted">{limitLabel}</span>
+          <span className="font-semibold text-ink">{point.limitGb.toFixed(1)} GB</span>
+        </div>
+        <div className="flex items-center justify-between gap-4 border-t border-line/70 pt-1">
+          <span className="text-ink-muted">{remainingLabel}</span>
+          <span className="font-semibold text-success-dark">{point.remainingGb.toFixed(2)} GB</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function formatExpiryDate(isoDate: string): string {
   try {
     const parsed = parseISO(isoDate);
@@ -180,8 +235,20 @@ const EXPORT_COLUMNS: ExportColumn<MobileUsageRow>[] = [
   { key: 'signalStrengthPercent', header: 'Signal (%)' },
 ];
 
+function getUsagePeriodFactor(start: string, end: string): number {
+  if (!start || !end) return 1;
+  const s = parseISO(start);
+  const e = parseISO(end);
+  if (!isValid(s) || !isValid(e) || e <= s) return 1;
+  const days = Math.max(0.25, differenceInMinutes(e, s) / (60 * 24));
+  // Keep partial-period usage realistic while capping at full monthly cycle (30 days)
+  return Math.max(0.35, Math.min(1, 0.35 + (days / 30) * 0.65));
+}
+
 export function MobileUsageReportView() {
   const { lang, t } = useTranslation();
+  const [startDateTime, setStartDateTime] = useState<string>('');
+  const [endDateTime, setEndDateTime] = useState<string>('');
   const [selectedGroup, setSelectedGroup] = useState('all');
   const [selectedPlanStatus, setSelectedPlanStatus] = useState('all');
   const [selectedModemStatus, setSelectedModemStatus] = useState('all');
@@ -189,9 +256,25 @@ export function MobileUsageReportView() {
   const [searchQuery, setSearchQuery] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
 
+  useEffect(() => {
+    const { start, end } = getDefaultTodayPeriod();
+    setStartDateTime(start);
+    setEndDateTime(end);
+  }, []);
+
   const { data, loading, error, refetch } = useSimulatedFetch(
     () => api.getMobileUsageReport(),
-    []
+    [startDateTime, endDateTime]
+  );
+
+  const periodDisplayLabel = useMemo(
+    () => formatDateTimePeriod(startDateTime, endDateTime),
+    [startDateTime, endDateTime]
+  );
+
+  const periodUsageFactor = useMemo(
+    () => getUsagePeriodFactor(startDateTime, endDateTime),
+    [startDateTime, endDateTime]
   );
 
   const groupOptions = useMemo(
@@ -235,25 +318,37 @@ export function MobileUsageReportView() {
 
   const filteredRows = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return (data ?? []).filter((row) => {
-      if (selectedGroup !== 'all' && row.fleetGroup !== selectedGroup) return false;
-      if (selectedPlanStatus !== 'all' && row.planStatus !== selectedPlanStatus) return false;
-      if (selectedModemStatus !== 'all' && row.modemStatus !== selectedModemStatus) return false;
-      if (selectedDeviceType !== 'all' && row.deviceType !== selectedDeviceType) return false;
-      if (q) {
-        const matches =
-          row.vehicleNo.toLowerCase().includes(q) ||
-          row.simNumber.toLowerCase().includes(q) ||
-          row.deviceName.toLowerCase().includes(q) ||
-          row.deviceImei.toLowerCase().includes(q) ||
-          row.carrier.toLowerCase().includes(q) ||
-          row.planName.toLowerCase().includes(q) ||
-          row.fleetGroup.toLowerCase().includes(q) ||
-          translateFleetGroup(row.fleetGroup, lang).toLowerCase().includes(q);
-        if (!matches) return false;
-      }
-      return true;
-    });
+    return (data ?? [])
+      .filter((row) => {
+        if (selectedGroup !== 'all' && row.fleetGroup !== selectedGroup) return false;
+        if (selectedPlanStatus !== 'all' && row.planStatus !== selectedPlanStatus) return false;
+        if (selectedModemStatus !== 'all' && row.modemStatus !== selectedModemStatus) return false;
+        if (selectedDeviceType !== 'all' && row.deviceType !== selectedDeviceType) return false;
+        if (q) {
+          const matches =
+            row.vehicleNo.toLowerCase().includes(q) ||
+            row.simNumber.toLowerCase().includes(q) ||
+            row.deviceName.toLowerCase().includes(q) ||
+            row.deviceImei.toLowerCase().includes(q) ||
+            row.carrier.toLowerCase().includes(q) ||
+            row.planName.toLowerCase().includes(q) ||
+            row.fleetGroup.toLowerCase().includes(q) ||
+            translateFleetGroup(row.fleetGroup, lang).toLowerCase().includes(q);
+          if (!matches) return false;
+        }
+        return true;
+      })
+      .map((row) => {
+        const scaledUsed = Number(
+          Math.min(row.dataLimitGb, row.dataUsedGb * periodUsageFactor).toFixed(2)
+        );
+        const scaledRemaining = Number(Math.max(0, row.dataLimitGb - scaledUsed).toFixed(2));
+        return {
+          ...row,
+          dataUsedGb: scaledUsed,
+          dataRemainingGb: scaledRemaining,
+        };
+      });
   }, [
     data,
     selectedGroup,
@@ -262,11 +357,20 @@ export function MobileUsageReportView() {
     selectedDeviceType,
     searchQuery,
     lang,
+    periodUsageFactor,
   ]);
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [selectedGroup, selectedPlanStatus, selectedModemStatus, selectedDeviceType, searchQuery]);
+  }, [
+    startDateTime,
+    endDateTime,
+    selectedGroup,
+    selectedPlanStatus,
+    selectedModemStatus,
+    selectedDeviceType,
+    searchQuery,
+  ]);
 
   const totalPages = Math.max(1, Math.ceil(filteredRows.length / PAGE_SIZE));
   const paginatedRows = useMemo(() => {
@@ -286,6 +390,14 @@ export function MobileUsageReportView() {
     const onlineModems = filteredRows.filter((r) => r.modemStatus === 'online').length;
     const offlineModems = filteredRows.filter((r) => r.modemStatus === 'offline').length;
     const onlineRatio = totalSims > 0 ? Math.round((onlineModems / totalSims) * 100) : 0;
+    const totalDataLimitGb = filteredRows.reduce((sum, r) => sum + r.dataLimitGb, 0);
+    const totalDataUsedGb = filteredRows.reduce((sum, r) => sum + r.dataUsedGb, 0);
+    const totalDataRemainingGb = filteredRows.reduce((sum, r) => sum + r.dataRemainingGb, 0);
+    const dataUtilizationPercent =
+      totalDataLimitGb > 0 ? Math.round((totalDataUsedGb / totalDataLimitGb) * 100) : 0;
+    const nearLimitCount = filteredRows.filter(
+      (r) => r.dataLimitGb > 0 && (r.dataUsedGb / r.dataLimitGb) * 100 >= 85
+    ).length;
 
     return {
       totalSims,
@@ -299,11 +411,16 @@ export function MobileUsageReportView() {
       onlineModems,
       offlineModems,
       onlineRatio,
+      totalDataLimitGb,
+      totalDataUsedGb,
+      totalDataRemainingGb,
+      dataUtilizationPercent,
+      nearLimitCount,
     };
   }, [filteredRows]);
 
-  // Chart 1: Top 10 vehicles by quota utilization (%) showing Consumed vs Remaining GB
-  const quotaChartData = useMemo<QuotaBarPoint[]>(() => {
+  // All filtered vehicles sorted by Data Limit utilization (%) for Data Limit Figure
+  const dataLimitChartData = useMemo<QuotaBarPoint[]>(() => {
     return [...filteredRows]
       .map((row) => ({
         vehicleNo: row.vehicleNo,
@@ -313,9 +430,14 @@ export function MobileUsageReportView() {
         usedPercent:
           row.dataLimitGb > 0 ? Math.round((row.dataUsedGb / row.dataLimitGb) * 100) : 0,
       }))
-      .sort((a, b) => b.usedPercent - a.usedPercent)
-      .slice(0, 10);
+      .sort((a, b) => b.usedPercent - a.usedPercent);
   }, [filteredRows]);
+
+  // Chart 1: Top 10 vehicles by quota utilization (%) showing Consumed vs Remaining GB
+  const quotaChartData = useMemo<QuotaBarPoint[]>(
+    () => dataLimitChartData.slice(0, 10),
+    [dataLimitChartData]
+  );
 
   // Chart 2: Plan health donut slices
   const planSlices = useMemo<PlanSlice[]>(
@@ -327,9 +449,10 @@ export function MobileUsageReportView() {
     [kpis.activePlans, kpis.expiringPlans, kpis.expiredPlans, t]
   );
 
+  const exportStamp = startDateTime ? startDateTime.replace(':', '-') : 'period';
   const { exportCSV, exportJSON, exporting, exportedFormat } = useExport(
     filteredRows,
-    'mobile-usage-report-2025-05.csv',
+    `mobile-usage-report-${exportStamp}.csv`,
     EXPORT_COLUMNS
   );
 
@@ -493,14 +616,19 @@ export function MobileUsageReportView() {
     <div className="space-y-6">
       {/* Page Header */}
       <div>
-        <h2 className="text-xl font-bold text-ink">{t.mobileUsage.title}</h2>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <h2 className="text-xl font-bold text-ink">{t.mobileUsage.title}</h2>
+          <Badge variant="info" size="md" icon={<CalendarClock className="h-3.5 w-3.5" />}>
+            {periodDisplayLabel}
+          </Badge>
+        </div>
         <p className="mt-1 text-sm text-ink-muted">{t.mobileUsage.subtitle}</p>
       </div>
 
       {loading ? (
         <>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            {Array.from({ length: 4 }).map((_, idx) => (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+            {Array.from({ length: 5 }).map((_, idx) => (
               <Skeleton key={idx} variant="card" />
             ))}
           </div>
@@ -524,7 +652,7 @@ export function MobileUsageReportView() {
           {/* 1. SUMMARY KPI CARDS */}
           <section
             aria-label="Mobile usage summary KPIs"
-            className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
+            className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5"
           >
             {/* Card 1: Total SIM Cards Count */}
             <div className="rounded-card border border-line/80 bg-white p-5 shadow-card transition-shadow hover:shadow-card-hover">
@@ -641,6 +769,38 @@ export function MobileUsageReportView() {
                 ) : null}
               </div>
             </div>
+
+            {/* Card 5: Data Limit */}
+            <div className="rounded-card border border-line/80 bg-white p-5 shadow-card transition-shadow hover:shadow-card-hover">
+              <div className="flex items-start justify-between gap-3">
+                <p className="text-xs font-medium uppercase tracking-wide text-ink-muted">
+                  {t.mobileUsage.dataLimitCard}
+                </p>
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E6F4F5] text-turquoise-deep">
+                  <Database className="h-5 w-5" aria-hidden="true" />
+                </span>
+              </div>
+              <p className="mt-3 text-2xl font-bold tracking-tight text-ink">
+                {kpis.totalDataLimitGb.toFixed(1)}{' '}
+                <span className="text-sm font-semibold text-ink-muted">GB</span>
+              </p>
+              <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-ink-muted">
+                <span>
+                  <strong className="text-ink">{kpis.totalDataUsedGb.toFixed(1)} GB</strong>{' '}
+                  {t.mobileUsage.used} ({kpis.dataUtilizationPercent}%)
+                </span>
+                <Badge
+                  variant={kpis.nearLimitCount > 0 ? 'danger' : 'success'}
+                  size="sm"
+                  dot
+                  pulse={kpis.nearLimitCount > 0}
+                >
+                  {kpis.nearLimitCount > 0
+                    ? `${kpis.nearLimitCount} ${t.mobileUsage.nearLimitLabel}`
+                    : t.mobileUsage.withinLimitLabel}
+                </Badge>
+              </div>
+            </div>
           </section>
 
           {/* Filter & Export Bar */}
@@ -649,6 +809,16 @@ export function MobileUsageReportView() {
             className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-line/80 bg-white p-4 shadow-card"
           >
             <div className="flex flex-wrap items-center gap-3">
+              <DateTimePeriodPicker
+                startDateTime={startDateTime}
+                endDateTime={endDateTime}
+                onChange={(start, end) => {
+                  setStartDateTime(start);
+                  setEndDateTime(end);
+                }}
+                ariaLabel="Select Mobile Usage Report date and time period"
+              />
+
               <Select
                 aria-label="Filter by fleet group"
                 value={selectedGroup}
@@ -889,6 +1059,89 @@ export function MobileUsageReportView() {
                     aria-label={`${t.mobileUsage.modemConnectivityRatio}: ${kpis.onlineRatio}%`}
                   />
                 </div>
+              </div>
+            </Card>
+
+            {/* Figure 3: Data Limit Utilization (%) by Vehicle */}
+            <Card
+              title={t.mobileUsage.dataLimitChartTitle}
+              subtitle={t.mobileUsage.dataLimitChartSubtitle}
+              className="xl:col-span-3"
+            >
+              <div
+                dir="ltr"
+                role="img"
+                aria-label={t.mobileUsage.dataLimitChartTitle}
+                className="h-[290px] w-full"
+              >
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart
+                    data={dataLimitChartData}
+                    margin={{ top: 14, right: 16, left: 0, bottom: 8 }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" stroke="#DDE3EA" vertical={false} />
+                    <XAxis
+                      dataKey="vehicleNo"
+                      tick={{ fontSize: 10, fill: '#4A5872' }}
+                      tickLine={false}
+                      axisLine={{ stroke: '#DDE3EA' }}
+                      interval={0}
+                      angle={-20}
+                      textAnchor="end"
+                      height={50}
+                    />
+                    <YAxis
+                      domain={[0, 100]}
+                      tick={{ fontSize: 11, fill: '#4A5872' }}
+                      tickLine={false}
+                      axisLine={false}
+                      width={44}
+                      tickFormatter={(val: number) => `${val}%`}
+                    />
+                    <Tooltip
+                      content={
+                        <DataLimitBarTooltip
+                          consumedLabel={t.mobileUsage.consumedGbSeries}
+                          remainingLabel={t.mobileUsage.remainingGbSeries}
+                          limitLabel={t.mobileUsage.dataLimitCard}
+                        />
+                      }
+                      cursor={{ fill: '#EEF2F6', opacity: 0.6 }}
+                    />
+                    <ReferenceLine
+                      y={85}
+                      stroke="#C2413A"
+                      strokeDasharray="5 4"
+                      strokeWidth={1.75}
+                      label={{
+                        value: t.mobileUsage.limitThresholdLabel,
+                        position: 'insideTopRight',
+                        fill: '#C2413A',
+                        fontSize: 11,
+                        fontWeight: 600,
+                      }}
+                    />
+                    <Bar
+                      dataKey="usedPercent"
+                      name={t.mobileUsage.dataLimitSeries}
+                      radius={[6, 6, 0, 0]}
+                      maxBarSize={28}
+                    >
+                      {dataLimitChartData.map((entry) => (
+                        <Cell
+                          key={entry.vehicleNo}
+                          fill={
+                            entry.usedPercent >= 90
+                              ? '#C2413A'
+                              : entry.usedPercent >= 75
+                                ? '#C98A1B'
+                                : '#2A7EBD'
+                          }
+                        />
+                      ))}
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
               </div>
             </Card>
           </section>
