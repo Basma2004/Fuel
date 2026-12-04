@@ -15,4 +15,5 @@ export { MonthlyReportView } from './MonthlyReportView';
 export { AnnualReportView } from './AnnualReportView';
 export { RefuelReportView } from './RefuelReportView';
 export { LeakReportView } from './LeakReportView';
+export { DriverRateReportView } from './DriverRateReportView';
 export { MobileUsageReportView } from './MobileUsageReportView';

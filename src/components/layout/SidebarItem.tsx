@@ -5,6 +5,7 @@ import Link from 'next/link';
 import {
   Activity,
   AlertTriangle,
+  Award,
   Banknote,
   Bell,
   CalendarCheck,
@@ -29,6 +30,7 @@ const ICON_MAP: Record<NavIconName, LucideIcon> = {
   Fuel,
   AlertTriangle,
   Smartphone,
+  Award,
 };
 
 export interface SidebarItemProps {

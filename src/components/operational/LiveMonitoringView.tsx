@@ -12,6 +12,7 @@ import {
   Fuel,
   Gauge,
   Maximize2,
+  Minimize2,
   Minus,
   RefreshCw,
   Route,
@@ -100,9 +101,9 @@ export function LiveMonitoringView() {
   const [exporting, setExporting] = useState(false);
   const [exportedRecently, setExportedRecently] = useState(false);
 
-  // Unified map workspace controls
+  // Unified live monitoring workspace controls (command bar + summary cards + GPS map)
   const [mapReloadSignal, setMapReloadSignal] = useState(0);
-  const [mapExpanded, setMapExpanded] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const [mapStatus, setMapStatus] = useState<LiveDashboardStatusInfo>({
     sourceMode: 'checking',
     iframeLoaded: false,
@@ -113,6 +114,24 @@ export function LiveMonitoringView() {
   useEffect(() => {
     setSelectedDateTime(getCurrentLocalDateTime());
   }, []);
+
+  // Allow Escape to exit unified fullscreen and lock body scroll while fullscreen is active
+  useEffect(() => {
+    if (!isFullscreen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsFullscreen(false);
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isFullscreen]);
 
   const handleMapStatusChange = useCallback((next: LiveDashboardStatusInfo) => {
     setMapStatus(next);
@@ -349,11 +368,18 @@ export function LiveMonitoringView() {
     mapStatus.sourceMode === 'custom';
 
   return (
-    <div className="overflow-hidden rounded-card border border-line/80 bg-white shadow-card">
+    <div
+      className={cn(
+        'flex flex-col bg-white',
+        isFullscreen
+          ? 'fixed inset-0 z-50 h-screen w-screen overflow-y-auto rounded-none border-0 shadow-none xl:overflow-hidden'
+          : 'overflow-hidden rounded-card border border-line/80 shadow-card'
+      )}
+    >
       {/* 1. Unified Command Bar (Date/Time, Fleet Scope, Active Vehicles, Map Actions & Export) */}
       <section
         aria-label="Live monitoring controls and fleet status"
-        className="flex flex-wrap items-center justify-between gap-2.5 border-b border-line/70 bg-offwhite/60 px-4 py-3"
+        className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-b border-line/70 bg-offwhite/60 px-4 py-3"
       >
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="flex h-9 items-center gap-2 rounded-xl border border-line bg-white px-2.5 shadow-sm transition-colors hover:border-slate focus-within:border-ocean focus-within:ring-2 focus-within:ring-ocean/20">
@@ -418,42 +444,65 @@ export function LiveMonitoringView() {
             </Badge>
           ) : null}
 
-          {isMapActive ? (
-            <div className="inline-flex items-center gap-1 border-e border-line/80 pe-2">
-              <button
-                type="button"
-                onClick={() => setMapReloadSignal((prev) => prev + 1)}
-                title="Reload GPS map"
-                aria-label="Reload GPS map"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-white text-ink-muted transition-colors hover:bg-mist hover:text-ink"
-              >
-                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-
-              {mapStatus.externalOpenUrl ? (
-                <a
-                  href={mapStatus.externalOpenUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  title="Open GPS dashboard in new tab"
-                  aria-label="Open GPS dashboard in new tab"
+          <div className="inline-flex items-center gap-1 border-e border-line/80 pe-2">
+            {isMapActive ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setMapReloadSignal((prev) => prev + 1)}
+                  title="Reload GPS map"
+                  aria-label="Reload GPS map"
                   className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-white text-ink-muted transition-colors hover:bg-mist hover:text-ink"
                 >
-                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                </a>
-              ) : null}
+                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
 
-              <button
-                type="button"
-                onClick={() => setMapExpanded(true)}
-                title="Expand GPS dashboard fullscreen"
-                aria-label="Expand GPS dashboard fullscreen"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-white text-ink-muted transition-colors hover:bg-mist hover:text-ink"
-              >
+                {mapStatus.externalOpenUrl ? (
+                  <a
+                    href={mapStatus.externalOpenUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title="Open GPS dashboard in new tab"
+                    aria-label="Open GPS dashboard in new tab"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-white text-ink-muted transition-colors hover:bg-mist hover:text-ink"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                  </a>
+                ) : null}
+              </>
+            ) : null}
+
+            <button
+              type="button"
+              onClick={() => setIsFullscreen((prev) => !prev)}
+              title={
+                isFullscreen
+                  ? 'Exit fullscreen (Esc)'
+                  : 'Expand cards and GPS map fullscreen'
+              }
+              aria-label={
+                isFullscreen
+                  ? 'Exit fullscreen'
+                  : 'Expand cards and GPS map fullscreen'
+              }
+              aria-pressed={isFullscreen}
+              className={cn(
+                'inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border transition-colors',
+                isFullscreen
+                  ? 'border-ocean/40 bg-primary-50 px-2.5 text-xs font-semibold text-ocean-strong hover:bg-primary-100'
+                  : 'w-8 border-line bg-white text-ink-muted hover:bg-mist hover:text-ink'
+              )}
+            >
+              {isFullscreen ? (
+                <>
+                  <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Exit Fullscreen</span>
+                </>
+              ) : (
                 <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-            </div>
-          ) : null}
+              )}
+            </button>
+          </div>
 
           <Button
             variant="primary"
@@ -478,7 +527,10 @@ export function LiveMonitoringView() {
       {kpiLoading ? (
         <section
           aria-label="Live Monitoring Summary Cards"
-          className="grid grid-cols-1 gap-4 border-b border-line/80 bg-offwhite/50 p-4 xl:grid-cols-3"
+          className={cn(
+            'grid shrink-0 grid-cols-1 gap-4 border-b border-line/80 bg-offwhite/50 xl:grid-cols-3',
+            isFullscreen ? 'p-3' : 'p-4'
+          )}
         >
           {Array.from({ length: 3 }).map((_, idx) => (
             <div
@@ -517,7 +569,10 @@ export function LiveMonitoringView() {
       ) : (
         <section
           aria-label="Live Monitoring Summary Cards"
-          className="grid grid-cols-1 gap-4 border-b border-line/80 bg-offwhite/50 p-4 xl:grid-cols-3"
+          className={cn(
+            'grid shrink-0 grid-cols-1 border-b border-line/80 bg-offwhite/50 xl:grid-cols-3',
+            isFullscreen ? 'gap-3 p-3' : 'gap-4 p-4'
+          )}
         >
           {summaryGroups.map((group) => (
             <article
@@ -643,9 +698,8 @@ export function LiveMonitoringView() {
       {/* 3. Seamless Integrated Live Monitoring GPS Dashboard */}
       <LiveMonitoringDashboardEmbed
         seamless
+        fillParent={isFullscreen}
         reloadSignal={mapReloadSignal}
-        expanded={mapExpanded}
-        onExpandedChange={setMapExpanded}
         onStatusChange={handleMapStatusChange}
       />
     </div>

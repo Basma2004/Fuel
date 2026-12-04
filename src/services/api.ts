@@ -13,6 +13,7 @@ import costAnalysisRaw from '@/mockData/costAnalysis.json';
 import refuelReportRaw from '@/mockData/refuelReport.json';
 import leakReportRaw from '@/mockData/leakReport.json';
 import mobileUsageReportRaw from '@/mockData/mobileUsageReport.json';
+import driverRateReportRaw from '@/mockData/driverRateReport.json';
 import type {
   AbnormalAlert,
   AlertItem,
@@ -21,6 +22,7 @@ import type {
   ChartsData,
   CostAnalysisData,
   DailyReportRow,
+  DriverRateRow,
   FilterState,
   FuelTankConfig,
   IdleFuelData,
@@ -486,5 +488,25 @@ export const api = {
     }
     const qs = query.toString();
     return fetchFromApi<MobileUsageRow[]>(`/reports/mobile-usage${qs ? `?${qs}` : ''}`);
+  },
+
+  // ---- Driver Rate Report ----
+  async getDriverRateReport(filters?: {
+    vehicleGroup?: string;
+  }): Promise<DriverRateRow[]> {
+    if (API_CONFIG.USE_MOCK) {
+      await simulateDelay();
+      let rows = (driverRateReportRaw as DriverRateRow[]).map((r) => ({ ...r }));
+      if (filters?.vehicleGroup && filters.vehicleGroup !== 'all') {
+        rows = rows.filter((r) => r.fleetGroup === filters.vehicleGroup);
+      }
+      return rows;
+    }
+    const query = new URLSearchParams();
+    if (filters?.vehicleGroup && filters.vehicleGroup !== 'all') {
+      query.set('vehicleGroup', filters.vehicleGroup);
+    }
+    const qs = query.toString();
+    return fetchFromApi<DriverRateRow[]>(`/reports/driver-rate${qs ? `?${qs}` : ''}`);
   },
 };

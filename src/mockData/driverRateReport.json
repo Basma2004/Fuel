@@ -1,0 +1,156 @@
+[
+  {
+    "driverId": "DRV-0085",
+    "driverName": "Tarek Mansour",
+    "vehicleNo": "UP16DD1010",
+    "fleetGroup": "Light Vehicles",
+    "completedTrips": 114,
+    "totalDistanceKm": 8420,
+    "totalFuelConsumedLiters": 968.0,
+    "efficiencyKmPerL": 8.70,
+    "totalFuelCostEgp": 15004
+  },
+  {
+    "driverId": "DRV-0076",
+    "driverName": "Prakash Shetty",
+    "vehicleNo": "KA01YZ2211",
+    "fleetGroup": "Light Vehicles",
+    "completedTrips": 122,
+    "totalDistanceKm": 7960,
+    "totalFuelConsumedLiters": 936.5,
+    "efficiencyKmPerL": 8.50,
+    "totalFuelCostEgp": 14516
+  },
+  {
+    "driverId": "DRV-0072",
+    "driverName": "Deepak Verma",
+    "vehicleNo": "UP32OP1122",
+    "fleetGroup": "Light Vehicles",
+    "completedTrips": 128,
+    "totalDistanceKm": 8140,
+    "totalFuelConsumedLiters": 986.7,
+    "efficiencyKmPerL": 8.25,
+    "totalFuelCostEgp": 15294
+  },
+  {
+    "driverId": "DRV-0008",
+    "driverName": "Amit Sharma",
+    "vehicleNo": "DL04GH3456",
+    "fleetGroup": "Light Vehicles",
+    "completedTrips": 146,
+    "totalDistanceKm": 9120,
+    "totalFuelConsumedLiters": 1249.3,
+    "efficiencyKmPerL": 7.30,
+    "totalFuelCostEgp": 19364
+  },
+  {
+    "driverId": "DRV-0061",
+    "driverName": "Karthik Subramanian",
+    "vehicleNo": "TN09KL2345",
+    "fleetGroup": "Light Vehicles",
+    "completedTrips": 134,
+    "totalDistanceKm": 8640,
+    "totalFuelConsumedLiters": 1193.4,
+    "efficiencyKmPerL": 7.24,
+    "totalFuelCostEgp": 18498
+  },
+  {
+    "driverId": "DRV-0014",
+    "driverName": "Rakesh Yadav",
+    "vehicleNo": "HR26ST5566",
+    "fleetGroup": "Group A",
+    "completedTrips": 116,
+    "totalDistanceKm": 9580,
+    "totalFuelConsumedLiters": 1382.4,
+    "efficiencyKmPerL": 6.93,
+    "totalFuelCostEgp": 21427
+  },
+  {
+    "driverId": "DRV-0058",
+    "driverName": "Santosh Jadhav",
+    "vehicleNo": "MH01UV7788",
+    "fleetGroup": "Group A",
+    "completedTrips": 102,
+    "totalDistanceKm": 8380,
+    "totalFuelConsumedLiters": 1232.4,
+    "efficiencyKmPerL": 6.80,
+    "totalFuelCostEgp": 19102
+  },
+  {
+    "driverId": "DRV-0042",
+    "driverName": "Rajesh Kumar",
+    "vehicleNo": "MH12AB1234",
+    "fleetGroup": "Heavy Vehicles",
+    "completedTrips": 112,
+    "totalDistanceKm": 9840,
+    "totalFuelConsumedLiters": 1490.9,
+    "efficiencyKmPerL": 6.60,
+    "totalFuelCostEgp": 23109
+  },
+  {
+    "driverId": "DRV-0054",
+    "driverName": "Manjunath Gowda",
+    "vehicleNo": "KA05IJ7890",
+    "fleetGroup": "Heavy Vehicles",
+    "completedTrips": 118,
+    "totalDistanceKm": 10680,
+    "totalFuelConsumedLiters": 1633.0,
+    "efficiencyKmPerL": 6.54,
+    "totalFuelCostEgp": 25312
+  },
+  {
+    "driverId": "DRV-0066",
+    "driverName": "Murugan Vel",
+    "vehicleNo": "TN01AA4433",
+    "fleetGroup": "Group B",
+    "completedTrips": 96,
+    "totalDistanceKm": 7940,
+    "totalFuelConsumedLiters": 1232.9,
+    "efficiencyKmPerL": 6.44,
+    "totalFuelCostEgp": 19110
+  },
+  {
+    "driverId": "DRV-0027",
+    "driverName": "Vikram Desai",
+    "vehicleNo": "GJ01EF9012",
+    "fleetGroup": "Group A",
+    "completedTrips": 124,
+    "totalDistanceKm": 8140,
+    "totalFuelConsumedLiters": 1298.2,
+    "efficiencyKmPerL": 6.27,
+    "totalFuelCostEgp": 20122
+  },
+  {
+    "driverId": "DRV-0019",
+    "driverName": "Suresh Patil",
+    "vehicleNo": "MH14CD5678",
+    "fleetGroup": "Heavy Vehicles",
+    "completedTrips": 98,
+    "totalDistanceKm": 8920,
+    "totalFuelConsumedLiters": 1438.7,
+    "efficiencyKmPerL": 6.20,
+    "totalFuelCostEgp": 22300
+  },
+  {
+    "driverId": "DRV-0049",
+    "driverName": "Subhash Banerjee",
+    "vehicleNo": "WB02QR3344",
+    "fleetGroup": "Group B",
+    "completedTrips": 89,
+    "totalDistanceKm": 7380,
+    "totalFuelConsumedLiters": 1230.0,
+    "efficiencyKmPerL": 6.00,
+    "totalFuelCostEgp": 19065
+  },
+  {
+    "driverId": "DRV-0033",
+    "driverName": "Mahendra Singh",
+    "vehicleNo": "RJ14MN6789",
+    "fleetGroup": "Heavy Vehicles",
+    "completedTrips": 94,
+    "totalDistanceKm": 9410,
+    "totalFuelConsumedLiters": 1622.4,
+    "efficiencyKmPerL": 5.80,
+    "totalFuelCostEgp": 25147
+  }
+]

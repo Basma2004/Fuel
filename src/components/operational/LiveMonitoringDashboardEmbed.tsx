@@ -25,6 +25,8 @@ export interface LiveDashboardStatusInfo {
 export interface LiveMonitoringDashboardEmbedProps {
   /** When true, omits the outer card chrome and header bar so it blends directly into a parent container. */
   seamless?: boolean;
+  /** When true, stretches to fill the remaining height of a flex parent (e.g. unified fullscreen mode). */
+  fillParent?: boolean;
   /** Increment to trigger an iframe reload from a parent toolbar. */
   reloadSignal?: number;
   /** Controlled fullscreen expansion state (optional). */
@@ -62,6 +64,7 @@ function buildIframeUrl(
 
 export function LiveMonitoringDashboardEmbed({
   seamless = false,
+  fillParent = false,
   reloadSignal = 0,
   expanded,
   onExpandedChange,
@@ -249,6 +252,18 @@ export function LiveMonitoringDashboardEmbed({
     });
   }, [onStatusChange, sourceMode, iframeLoaded, dashboardReady, externalOpenUrl]);
 
+  // Notify Leaflet inside same-origin iframe to recalculate map size when parent toggles fullscreen
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      try {
+        iframeRef.current?.contentWindow?.dispatchEvent(new Event('resize'));
+      } catch {
+        // Cross-origin iframe resizes natively with viewport
+      }
+    }, 60);
+    return () => clearTimeout(timer);
+  }, [fillParent, isExpanded]);
+
   // Close fullscreen expanded view on Escape
   useEffect(() => {
     if (!isExpanded) return;
@@ -296,9 +311,11 @@ export function LiveMonitoringDashboardEmbed({
           'flex flex-col overflow-hidden bg-white',
           isExpanded
             ? 'fixed inset-4 z-50 rounded-card border border-line shadow-lift'
-            : seamless
-              ? 'w-full'
-              : 'w-full rounded-card border border-line/80 shadow-card',
+            : fillParent
+              ? 'min-h-0 w-full flex-1'
+              : seamless
+                ? 'w-full'
+                : 'w-full rounded-card border border-line/80 shadow-card',
           className
         )}
       >
@@ -372,7 +389,11 @@ export function LiveMonitoringDashboardEmbed({
         <div
           className={cn(
             'relative w-full bg-offwhite',
-            isExpanded ? 'flex-1' : 'h-[calc(100vh-19rem)] min-h-[600px]'
+            isExpanded
+              ? 'min-h-0 flex-1'
+              : fillParent
+                ? 'min-h-[420px] flex-1 xl:min-h-0'
+                : 'h-[calc(100vh-19rem)] min-h-[600px]'
           )}
         >
           {sourceMode === 'checking' ? (

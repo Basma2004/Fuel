@@ -33,6 +33,7 @@ export interface TranslationTree {
     refuelReport: string;
     leakReport: string;
     mobileUsageReport: string;
+    driverRateReport: string;
     objectRegister: string;
     uiShowcase: string;
   };
@@ -482,6 +483,7 @@ export const DICTIONARY: Record<Language, TranslationTree> = {
       refuelReport: 'Refuel Report',
       leakReport: 'Leak Report',
       mobileUsageReport: 'Mobile Usage Report',
+      driverRateReport: 'Driver Rate Report',
       objectRegister: 'Object Register',
       uiShowcase: 'Atomic UI Showcase',
     },
@@ -931,6 +933,7 @@ export const DICTIONARY: Record<Language, TranslationTree> = {
       refuelReport: 'تقرير التزود بالوقود',
       leakReport: 'تقرير التسريبات',
       mobileUsageReport: 'تقرير استهلاك باقات الجوال',
+      driverRateReport: 'تقرير تقييم السائقين',
       objectRegister: 'سجل المركبات',
       uiShowcase: 'عرض مكونات الواجهة',
     },
@@ -1520,6 +1523,8 @@ export function getNavLabelByPath(path: string, lang: Language): string {
       return t.leakReport;
     case '/mobile-usage-report':
       return t.mobileUsageReport;
+    case '/driver-rate-report':
+      return t.driverRateReport;
     case '/object-register':
       return t.objectRegister;
     case '/test-ui':

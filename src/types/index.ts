@@ -342,6 +342,19 @@ export interface MobileUsageRow {
   lastSync: string; // ISO timestamp
 }
 
+// ---- Driver Rate Report (EGP) ----
+export interface DriverRateRow {
+  driverId: string;
+  driverName: string;
+  vehicleNo: string;
+  fleetGroup: string;
+  completedTrips: number;
+  totalDistanceKm: number;
+  totalFuelConsumedLiters: number;
+  efficiencyKmPerL: number;
+  totalFuelCostEgp: number;
+}
+
 // ---- Filters ----
 export interface FilterState {
   dateRange: {
