@@ -29,7 +29,10 @@ export interface FocusedRecord {
 const DEFAULT_EGP_PER_LITER = 15.5;
 
 const vehicleGroupLookup: Record<string, string> = Object.fromEntries(
-  ((vehiclesRaw as VehicleSummary[]) ?? []).map((v) => [v.vehicleNo, v.fleetGroup])
+  ((vehiclesRaw as VehicleSummary[]) ?? []).map((v) => [
+    v.vehicleNo,
+    v.fleetGroup ?? 'Heavy Vehicles',
+  ])
 );
 
 function parseLitersFromMessage(message: string, fallback: number): number {
