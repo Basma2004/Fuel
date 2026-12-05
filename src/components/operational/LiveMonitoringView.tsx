@@ -61,7 +61,8 @@ interface SummaryGroupCardConfig {
   headerBg: string;
   headerIconBg: string;
   metricIconBg: string;
-  metrics: [GroupedMetricItem, GroupedMetricItem];
+  colSpanClass: string;
+  metrics: GroupedMetricItem[];
 }
 
 function getCurrentLocalDateTime(): string {
@@ -190,9 +191,7 @@ export function LiveMonitoringView() {
     const fuelConsumptionCostEgp = Math.round(
       totalRefuelCostEgp * (totalConsumptionLiters / Math.max(1, totalRefueledLiters))
     );
-    const avgRateText = mileageKpi
-      ? `${mileageKpi.value.toFixed(2)} ${t.common.kmPerL}`
-      : `${kpiData.efficiencyRatio.toFixed(2)} ${t.common.kmPerL}`;
+    const consumptionRateKmPerL = mileageKpi?.value ?? kpiData.efficiencyRatio;
 
     return [
       {
@@ -204,6 +203,7 @@ export function LiveMonitoringView() {
         headerBg: 'bg-[#ECEFFA]/75',
         headerIconBg: 'bg-royal text-white',
         metricIconBg: 'bg-[#ECEFFA] text-royal',
+        colSpanClass: 'xl:col-span-2',
         metrics: [
           {
             id: 'total-refuel-cost',
@@ -235,12 +235,12 @@ export function LiveMonitoringView() {
         id: 'fuel-consumption-summary',
         titleEn: 'Fuel Consumption Summary',
         titleAr: 'ملخص استهلاك الوقود',
-        badgeText: avgRateText,
         headerIcon: <Fuel className="h-4 w-4" />,
         accentTopBorder: 'border-t-ocean-strong',
         headerBg: 'bg-primary-50/85',
         headerIconBg: 'bg-ocean-strong text-white',
         metricIconBg: 'bg-[#E6F4F5] text-turquoise-deep',
+        colSpanClass: 'xl:col-span-3',
         metrics: [
           {
             id: 'fuel-consumption-cost',
@@ -266,6 +266,18 @@ export function LiveMonitoringView() {
             positiveIsGood: false,
             icon: <Fuel className="h-4 w-4" />,
           },
+          {
+            id: 'fuel-consumption-rate',
+            titleEn: 'Fuel Consumption Rate (km/L)',
+            titleAr: 'معدل استهلاك الوقود (كم/لتر)',
+            value: consumptionRateKmPerL,
+            formattedValue: `${consumptionRateKmPerL.toFixed(2)} km/L`,
+            changePercent: mileageKpi?.changePercent ?? 2.4,
+            changeDirection: mileageKpi?.changeDirection ?? 'up',
+            comparedTo: mileageKpi?.comparedTo ?? 'vs last month',
+            positiveIsGood: true,
+            icon: <Gauge className="h-4 w-4" />,
+          },
         ],
       },
       {
@@ -277,6 +289,7 @@ export function LiveMonitoringView() {
         headerBg: 'bg-success-light/65',
         headerIconBg: 'bg-success-dark text-white',
         metricIconBg: 'bg-success-light text-success-dark',
+        colSpanClass: 'xl:col-span-2',
         metrics: [
           {
             id: 'total-distance',
@@ -305,7 +318,7 @@ export function LiveMonitoringView() {
         ],
       },
     ];
-  }, [kpiData, t]);
+  }, [kpiData]);
 
   const handleResetToNow = () => {
     setSelectedDateTime(getCurrentLocalDateTime());
@@ -543,30 +556,42 @@ export function LiveMonitoringView() {
         <section
           aria-label={isAr ? 'بطاقات ملخص المراقبة المباشرة' : 'Live Monitoring Summary Cards'}
           className={cn(
-            'grid shrink-0 grid-cols-1 gap-4 border-b border-line/80 bg-offwhite/50 xl:grid-cols-3',
+            'grid shrink-0 grid-cols-1 gap-4 border-b border-line/80 bg-offwhite/50 xl:grid-cols-7',
             isFullscreen ? 'p-3' : 'p-4'
           )}
         >
-          {Array.from({ length: 3 }).map((_, idx) => (
+          {[2, 3, 2].map((metricCount, idx) => (
             <div
               key={idx}
-              className="overflow-hidden rounded-card border border-line/80 bg-white shadow-card"
+              className={cn(
+                'overflow-hidden rounded-card border border-line/80 bg-white shadow-card',
+                metricCount === 3 ? 'xl:col-span-3' : 'xl:col-span-2'
+              )}
             >
               <div className="flex items-center gap-2.5 border-b border-line/70 bg-mist/60 px-4 py-3">
                 <div className="h-7 w-7 animate-pulse rounded-lg bg-line/70" />
                 <div className="h-4 w-40 animate-pulse rounded bg-line/70" />
               </div>
-              <div className="grid grid-cols-2 divide-x divide-line/60 rtl:divide-x-reverse p-4">
-                <div className="space-y-2 pe-3">
-                  <div className="h-3 w-24 animate-pulse rounded bg-mist" />
-                  <div className="h-6 w-28 animate-pulse rounded bg-mist" />
-                  <div className="h-4 w-20 animate-pulse rounded-full bg-mist" />
-                </div>
-                <div className="space-y-2 ps-3">
-                  <div className="h-3 w-24 animate-pulse rounded bg-mist" />
-                  <div className="h-6 w-28 animate-pulse rounded bg-mist" />
-                  <div className="h-4 w-20 animate-pulse rounded-full bg-mist" />
-                </div>
+              <div
+                className={cn(
+                  'grid divide-x divide-line/60 p-4 rtl:divide-x-reverse',
+                  metricCount === 3 ? 'grid-cols-3' : 'grid-cols-2'
+                )}
+              >
+                {Array.from({ length: metricCount }).map((_, mIdx) => (
+                  <div
+                    key={mIdx}
+                    className={cn(
+                      'space-y-2',
+                      mIdx > 0 && 'ps-3',
+                      mIdx < metricCount - 1 && 'pe-3'
+                    )}
+                  >
+                    <div className="h-3 w-24 animate-pulse rounded bg-mist" />
+                    <div className="h-6 w-28 animate-pulse rounded bg-mist" />
+                    <div className="h-4 w-20 animate-pulse rounded-full bg-mist" />
+                  </div>
+                ))}
               </div>
             </div>
           ))}
@@ -585,7 +610,7 @@ export function LiveMonitoringView() {
         <section
           aria-label={isAr ? 'بطاقات ملخص المراقبة المباشرة' : 'Live Monitoring Summary Cards'}
           className={cn(
-            'grid shrink-0 grid-cols-1 border-b border-line/80 bg-offwhite/50 xl:grid-cols-3',
+            'grid shrink-0 grid-cols-1 border-b border-line/80 bg-offwhite/50 xl:grid-cols-7',
             isFullscreen ? 'gap-3 p-3' : 'gap-4 p-4'
           )}
         >
@@ -595,7 +620,8 @@ export function LiveMonitoringView() {
               aria-label={lang === 'ar' ? group.titleAr : group.titleEn}
               className={cn(
                 'flex flex-col overflow-hidden rounded-card border border-line/80 border-t-4 bg-white shadow-card transition-shadow duration-200 hover:shadow-card-hover',
-                group.accentTopBorder
+                group.accentTopBorder,
+                group.colSpanClass
               )}
             >
               {/* Colored Card Header */}
@@ -628,8 +654,13 @@ export function LiveMonitoringView() {
                 ) : null}
               </div>
 
-              {/* Paired Side-by-Side Metrics */}
-              <div className="grid flex-1 grid-cols-1 divide-y divide-line/70 sm:grid-cols-2 sm:divide-x sm:divide-y-0 rtl:sm:divide-x-reverse">
+              {/* Side-by-Side Metrics (2 or 3 equal columns) */}
+              <div
+                className={cn(
+                  'grid flex-1 grid-cols-1 divide-y divide-line/70 sm:divide-x sm:divide-y-0 rtl:sm:divide-x-reverse',
+                  group.metrics.length === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'
+                )}
+              >
                 {group.metrics.map((metric) => {
                   const isFavorable =
                     metric.changeDirection === 'neutral'

@@ -8,6 +8,7 @@ import {
   Check,
   Download,
   Droplets,
+  Flame,
   Fuel,
   Gauge,
   RotateCcw,
@@ -177,6 +178,7 @@ function hashSeed(input: string): number {
 interface MetricTrendSeries {
   operatingHours: TimeSeriesDataPoint[];
   distanceTraveled: TimeSeriesDataPoint[];
+  totalFuelConsumed: TimeSeriesDataPoint[];
   fuelRateKmPerL: TimeSeriesDataPoint[];
   fuelRateLPer100km: TimeSeriesDataPoint[];
   refuelCount: TimeSeriesDataPoint[];
@@ -189,6 +191,7 @@ function buildMetricTrendSeries(
   totals: {
     operatingHours: number;
     distance: number;
+    fuel: number;
     efficiencyKmPerL: number;
     consumptionLPer100km: number;
     refuelCount: number;
@@ -220,12 +223,14 @@ function buildMetricTrendSeries(
 
   const baseHoursPerPoint = totals.operatingHours / pointCount;
   const baseDistancePerPoint = totals.distance / pointCount;
+  const baseFuelPerPoint = totals.fuel / pointCount;
   const baseKmPerL = totals.efficiencyKmPerL;
   const baseRefuelCountPerPoint = totals.refuelCount / pointCount;
   const baseRefueledLitersPerPoint = totals.totalRefueledLiters / pointCount;
 
   const operatingHours: TimeSeriesDataPoint[] = [];
   const distanceTraveled: TimeSeriesDataPoint[] = [];
+  const totalFuelConsumed: TimeSeriesDataPoint[] = [];
   const fuelRateKmPerL: TimeSeriesDataPoint[] = [];
   const fuelRateLPer100km: TimeSeriesDataPoint[] = [];
   const refuelCount: TimeSeriesDataPoint[] = [];
@@ -242,6 +247,8 @@ function buildMetricTrendSeries(
       1 + 0.14 * Math.sin(phase) + 0.07 * Math.cos(phase * 1.9 + 0.6);
     const distanceWave =
       1 + 0.16 * Math.sin(phase + 0.4) + 0.08 * Math.cos(phase * 1.7 + 1.1);
+    const fuelWave =
+      1 + 0.15 * Math.sin(phase + 0.65) + 0.07 * Math.cos(phase * 1.8 + 0.9);
     const rateWave =
       1 + 0.06 * Math.sin(phase * 0.9 + 1.2) + 0.03 * Math.cos(phase * 2.1);
     const refuelWave =
@@ -249,6 +256,7 @@ function buildMetricTrendSeries(
 
     const hoursVal = Number(Math.max(0, baseHoursPerPoint * activityWave).toFixed(1));
     const distVal = Math.max(0, Math.round(baseDistancePerPoint * distanceWave));
+    const fuelVal = Number(Math.max(0, baseFuelPerPoint * fuelWave).toFixed(1));
     const kmPerLVal =
       baseKmPerL > 0 ? Number(Math.max(0.5, baseKmPerL * rateWave).toFixed(2)) : 0;
     const lPer100Val =
@@ -265,6 +273,7 @@ function buildMetricTrendSeries(
 
     operatingHours.push({ date: dateKey, value: hoursVal });
     distanceTraveled.push({ date: dateKey, value: distVal });
+    totalFuelConsumed.push({ date: dateKey, value: fuelVal });
     fuelRateKmPerL.push({ date: dateKey, value: kmPerLVal });
     fuelRateLPer100km.push({ date: dateKey, value: lPer100Val });
     refuelCount.push({ date: dateKey, value: refuelCountVal });
@@ -274,6 +283,7 @@ function buildMetricTrendSeries(
   return {
     operatingHours,
     distanceTraveled,
+    totalFuelConsumed,
     fuelRateKmPerL,
     fuelRateLPer100km,
     refuelCount,
@@ -420,12 +430,16 @@ export function MovingFuelView() {
   const [cardEndDateTime, setCardEndDateTime] = useState<string>('');
   const [cardGroup, setCardGroup] = useState<string>('all');
   const [cardVehicle, setCardVehicle] = useState<string>('all');
+  const [exportingCards, setExportingCards] = useState(false);
+  const [exportedCardsRecently, setExportedCardsRecently] = useState(false);
 
   // ---- Independent state for Trend Figures (Charts) ----
   const [chartStartDateTime, setChartStartDateTime] = useState<string>('');
   const [chartEndDateTime, setChartEndDateTime] = useState<string>('');
   const [chartGroup, setChartGroup] = useState<string>('all');
   const [chartVehicle, setChartVehicle] = useState<string>('all');
+  const [exportingCharts, setExportingCharts] = useState(false);
+  const [exportedChartsRecently, setExportedChartsRecently] = useState(false);
 
   // ---- Independent state for Vehicle Breakdown Table ----
   const [tableStartDateTime, setTableStartDateTime] = useState<string>('');
@@ -455,6 +469,11 @@ export function MovingFuelView() {
       { value: 'Group B', label: translateFleetGroup('Group B', lang) },
     ],
     [lang, t]
+  );
+
+  const cardPeriodDisplayLabel = useMemo(
+    () => formatDateTimePeriod(cardStartDateTime, cardEndDateTime, lang),
+    [cardStartDateTime, cardEndDateTime, lang]
   );
 
   const chartPeriodDisplayLabel = useMemo(
@@ -607,6 +626,7 @@ export function MovingFuelView() {
       return {
         operatingHours: 0,
         distance: 0,
+        fuel: 0,
         efficiencyKmPerL: 0,
         consumptionLPer100km: 0,
         refuelCount: 0,
@@ -626,6 +646,7 @@ export function MovingFuelView() {
       return {
         operatingHours: chartData.movingFuel.totalOperatingHours,
         distance: chartData.movingFuel.totalDistance,
+        fuel: chartData.movingFuel.totalFuel,
         efficiencyKmPerL,
         consumptionLPer100km: efficiencyKmPerL > 0 ? 100 / efficiencyKmPerL : 0,
         refuelCount: Math.round(sampleRefuelCount * scaleFactor),
@@ -647,6 +668,7 @@ export function MovingFuelView() {
     return {
       operatingHours,
       distance,
+      fuel,
       efficiencyKmPerL,
       consumptionLPer100km,
       refuelCount,
@@ -660,6 +682,7 @@ export function MovingFuelView() {
       return {
         operatingHours: [] as TimeSeriesDataPoint[],
         distanceTraveled: [] as TimeSeriesDataPoint[],
+        totalFuelConsumed: [] as TimeSeriesDataPoint[],
         fuelRateKmPerL: [] as TimeSeriesDataPoint[],
         fuelRateLPer100km: [] as TimeSeriesDataPoint[],
         refuelCount: [] as TimeSeriesDataPoint[],
@@ -774,6 +797,84 @@ export function MovingFuelView() {
 
   const isAr = lang === 'ar';
 
+  const handleExportCardsReport = () => {
+    if (!cardData) return;
+    setExportingCards(true);
+
+    setTimeout(() => {
+      const startStamp = cardStartDateTime ? cardStartDateTime.replace(':', '-') : 'start';
+      const endStamp = cardEndDateTime ? cardEndDateTime.replace(':', '-') : 'end';
+      const lines: string[] = [
+        `${isAr ? 'الفترة الزمنية' : 'Time Period'},${escapeCsvCell(cardPeriodDisplayLabel)}`,
+        `${isAr ? 'من' : 'From'},${escapeCsvCell(cardStartDateTime || (isAr ? 'البداية' : 'Start'))}`,
+        `${isAr ? 'إلى' : 'To'},${escapeCsvCell(cardEndDateTime || (isAr ? 'النهاية' : 'End'))}`,
+        `${isAr ? 'مجموعة المركبات' : 'Vehicle Group'},${escapeCsvCell(cardGroup === 'all' ? t.common.allGroups : translateFleetGroup(cardGroup, lang))}`,
+        `${isAr ? 'المركبة المحددة' : 'Selected Vehicle'},${escapeCsvCell(cardVehicle === 'all' ? t.common.allVehicles : cardVehicle)}`,
+        `${t.common.activeVehicles},${escapeCsvCell(summaryMetrics.activeVehiclesLabel)}`,
+        '',
+        isAr ? 'المؤشر,القيمة' : 'Metric,Value',
+        `${escapeCsvCell(t.fuelConsumption.operatingHours)},${escapeCsvCell(`${formatNumber(summaryMetrics.operatingHours)} ${t.common.hrs}`)}`,
+        `${escapeCsvCell(t.fuelConsumption.distanceTraveled)},${escapeCsvCell(`${formatNumber(summaryMetrics.distance)} ${t.common.km}`)}`,
+        `${escapeCsvCell(isAr ? 'إجمالي الوقود المستهلك' : 'Total Fuel Consumed')},${escapeCsvCell(`${formatNumber(summaryMetrics.fuel, 1)} ${t.common.ltr}`)}`,
+        `${escapeCsvCell(isAr ? 'معدل الوقود (كم/لتر)' : 'Fuel Rate (km/L)')},${escapeCsvCell(`${summaryMetrics.efficiencyKmPerL.toFixed(2)} ${t.common.kmPerL}`)}`,
+        `${escapeCsvCell(isAr ? 'معدل الوقود (لتر/100كم)' : 'Fuel Rate (L/100km)')},${escapeCsvCell(`${summaryMetrics.consumptionLPer100km.toFixed(2)} ${t.common.lPer100km}`)}`,
+        `${escapeCsvCell(isAr ? 'عدد عمليات التزود' : 'Refueling Count')},${escapeCsvCell(`${formatNumber(summaryMetrics.refuelCount, 0)} ${t.common.events}`)}`,
+        `${escapeCsvCell(isAr ? 'إجمالي الوقود المُزوَّد' : 'Total Refueled')},${escapeCsvCell(`${formatNumber(summaryMetrics.totalRefueledLiters, 1)} ${t.common.ltr}`)}`,
+      ];
+
+      downloadCsv(`fuel-consumption-cards-${startStamp}_to_${endStamp}.csv`, lines);
+
+      setExportingCards(false);
+      setExportedCardsRecently(true);
+      toast.success(t.common.exportCsvToast);
+      setTimeout(() => setExportedCardsRecently(false), 2500);
+    }, 300);
+  };
+
+  const handleExportChartsReport = () => {
+    if (!chartData || chartTrendSeries.operatingHours.length === 0) return;
+    setExportingCharts(true);
+
+    setTimeout(() => {
+      const startStamp = chartStartDateTime ? chartStartDateTime.replace(':', '-') : 'start';
+      const endStamp = chartEndDateTime ? chartEndDateTime.replace(':', '-') : 'end';
+      const lines: string[] = [
+        `${isAr ? 'الفترة الزمنية' : 'Time Period'},${escapeCsvCell(chartPeriodDisplayLabel)}`,
+        `${isAr ? 'من' : 'From'},${escapeCsvCell(chartStartDateTime || (isAr ? 'البداية' : 'Start'))}`,
+        `${isAr ? 'إلى' : 'To'},${escapeCsvCell(chartEndDateTime || (isAr ? 'النهاية' : 'End'))}`,
+        `${isAr ? 'مجموعة المركبات' : 'Vehicle Group'},${escapeCsvCell(chartGroup === 'all' ? t.common.allGroups : translateFleetGroup(chartGroup, lang))}`,
+        `${isAr ? 'المركبة المحددة' : 'Selected Vehicle'},${escapeCsvCell(chartVehicle === 'all' ? t.common.allVehicles : chartVehicle)}`,
+        `${t.common.activeVehicles},${escapeCsvCell(chartMetricsTotals.activeVehiclesLabel)}`,
+        '',
+        isAr
+          ? 'التاريخ/الوقت,ساعات التشغيل,المسافة المقطوعة (كم),إجمالي الوقود المستهلك (لتر),معدل الوقود (كم/لتر),معدل الوقود (لتر/100كم),عدد عمليات التزود,إجمالي الوقود المُزوَّد (لتر)'
+          : 'Date/Time,Operating Hours,Distance Traveled (km),Total Fuel Consumed (Ltr),Fuel Rate (km/L),Fuel Rate (L/100km),Refueling Count,Total Refueled (Ltr)',
+      ];
+
+      chartTrendSeries.operatingHours.forEach((pt, idx) => {
+        lines.push(
+          [
+            escapeCsvCell(pt.date),
+            pt.value,
+            chartTrendSeries.distanceTraveled[idx]?.value ?? 0,
+            chartTrendSeries.totalFuelConsumed[idx]?.value ?? 0,
+            chartTrendSeries.fuelRateKmPerL[idx]?.value ?? 0,
+            chartTrendSeries.fuelRateLPer100km[idx]?.value ?? 0,
+            chartTrendSeries.refuelCount[idx]?.value ?? 0,
+            chartTrendSeries.totalRefueledLiters[idx]?.value ?? 0,
+          ].join(',')
+        );
+      });
+
+      downloadCsv(`fuel-consumption-figures-${startStamp}_to_${endStamp}.csv`, lines);
+
+      setExportingCharts(false);
+      setExportedChartsRecently(true);
+      toast.success(t.common.exportCsvToast);
+      setTimeout(() => setExportedChartsRecently(false), 2500);
+    }, 300);
+  };
+
   const handleExportTableReport = () => {
     if (tableRows.length === 0) return;
     setExportingTable(true);
@@ -790,8 +891,8 @@ export function MovingFuelView() {
         `${t.common.activeVehicles},${escapeCsvCell(tableActiveVehiclesLabel)}`,
         '',
         isAr
-          ? 'رقم المركبة,مجموعة الأسطول,ساعات التشغيل,المسافة (كم),معدل الوقود (كم/لتر),معدل الوقود (لتر/100كم),عدد عمليات التزود,إجمالي الوقود المُزوَّد (لتر)'
-          : 'Vehicle No.,Fleet Group,Operating Hours,Distance (km),Fuel Rate (km/L),Fuel Rate (L/100km),Refueling Count,Total Refueled (Ltr)',
+          ? 'رقم المركبة,مجموعة الأسطول,ساعات التشغيل,المسافة (كم),إجمالي الوقود المستهلك (لتر),معدل الوقود (كم/لتر),معدل الوقود (لتر/100كم),عدد عمليات التزود,إجمالي الوقود المُزوَّد (لتر)'
+          : 'Vehicle No.,Fleet Group,Operating Hours,Distance (km),Total Fuel Consumed (Ltr),Fuel Rate (km/L),Fuel Rate (L/100km),Refueling Count,Total Refueled (Ltr)',
       ];
 
       tableRows.forEach((row) => {
@@ -801,6 +902,7 @@ export function MovingFuelView() {
             escapeCsvCell(translateFleetGroup(row.fleetGroup, lang)),
             row.operatingHours,
             row.distance,
+            row.fuel.toFixed(1),
             row.efficiency.toFixed(2),
             row.consumptionPer100km.toFixed(2),
             row.refuelCount,
@@ -863,6 +965,17 @@ export function MovingFuelView() {
         align: 'right',
         sortable: true,
         render: (val) => `${formatNumber(Number(val))} ${t.common.km}`,
+      },
+      {
+        key: 'fuel',
+        header: isAr ? 'إجمالي الوقود المستهلك (لتر)' : 'Total Fuel Consumed (Ltr)',
+        align: 'right',
+        sortable: true,
+        render: (val) => (
+          <span className="font-semibold text-ink">
+            {formatNumber(Number(val), 1)} {t.common.ltr}
+          </span>
+        ),
       },
       {
         key: 'efficiency',
@@ -939,10 +1052,17 @@ export function MovingFuelView() {
           hasActiveScope={hasActiveCardScope}
           onReset={handleResetCardFilters}
           resetLabel={t.common.reset}
+          onExport={handleExportCardsReport}
+          exporting={exportingCards}
+          exportedRecently={exportedCardsRecently}
+          exportDisabled={cardsLoading || !cardData}
+          exportLabel={t.common.exportReport}
+          exportedLabel={t.common.reportExported}
         />
 
         {cardsLoading ? (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            <Skeleton variant="card" />
             <Skeleton variant="card" />
             <Skeleton variant="card" />
             <Skeleton variant="card" />
@@ -960,7 +1080,7 @@ export function MovingFuelView() {
         ) : (
           <section
             aria-label={isAr ? 'مؤشرات ملخص استهلاك الوقود' : 'Fuel consumption summary metrics'}
-            className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
+            className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
           >
             <MetricCard
               title={t.fuelConsumption.operatingHours}
@@ -977,6 +1097,18 @@ export function MovingFuelView() {
               icon={<Route className="h-6 w-6" />}
               color="success"
               trend={{ value: 6.1, direction: 'up', label: t.liveMonitoring.vsLastMonth }}
+            />
+            <MetricCard
+              title={isAr ? 'إجمالي الوقود المستهلك' : 'Total Fuel Consumed'}
+              value={`${formatNumber(summaryMetrics.fuel, 1)} ${t.common.ltr}`}
+              subtitle={
+                isAr
+                  ? 'إجمالي كمية الوقود المستهلكة خلال الفترة المحددة'
+                  : 'Total fuel volume consumed across selected period'
+              }
+              icon={<Flame className="h-6 w-6" />}
+              color="danger"
+              trend={{ value: -1.8, direction: 'down', label: t.liveMonitoring.vsLastMonth }}
             />
             <MetricCard
               title={isAr ? 'معدل الوقود (كم/لتر)' : 'Fuel Rate (km/L)'}
@@ -1045,6 +1177,12 @@ export function MovingFuelView() {
           hasActiveScope={hasActiveChartScope}
           onReset={handleResetChartFilters}
           resetLabel={t.common.reset}
+          onExport={handleExportChartsReport}
+          exporting={exportingCharts}
+          exportedRecently={exportedChartsRecently}
+          exportDisabled={chartsLoading || !chartData || chartTrendSeries.operatingHours.length === 0}
+          exportLabel={t.common.exportReport}
+          exportedLabel={t.common.reportExported}
         />
 
         {chartsError ? (
@@ -1058,8 +1196,8 @@ export function MovingFuelView() {
           <section
             aria-label={
               isAr
-                ? 'الرسوم البيانية لساعات التشغيل والمسافة ومعدل الوقود وعدد عمليات التزود وإجمالي الوقود المُزوَّد'
-                : 'Operating hours, distance traveled, fuel rate, refueling count, and total refueled trend figures'
+                ? 'الرسوم البيانية لساعات التشغيل والمسافة وإجمالي الوقود المستهلك ومعدل الوقود وعدد عمليات التزود وإجمالي الوقود المُزوَّد'
+                : 'Operating hours, distance traveled, total fuel consumed, fuel rate, refueling count, and total refueled trend figures'
             }
             className="grid grid-cols-1 gap-6 lg:grid-cols-2"
           >
@@ -1080,6 +1218,16 @@ export function MovingFuelView() {
               valueType="km"
               showTimeframeToggle={false}
               loading={chartsLoading}
+            />
+            <AreaChart
+              title={isAr ? 'إجمالي الوقود المستهلك' : 'Total Fuel Consumed'}
+              subtitle={chartScopeSubtitle}
+              data={chartTrendSeries.totalFuelConsumed}
+              color="#C2413A"
+              valueType="liters"
+              showTimeframeToggle={false}
+              loading={chartsLoading}
+              className="lg:col-span-2"
             />
             <AreaChart
               title={isAr ? 'معدل الوقود (كم/لتر)' : 'Fuel Rate (km/L)'}

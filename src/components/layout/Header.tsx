@@ -3,7 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Bell, Globe, Menu } from 'lucide-react';
+import { Bell, Globe, Menu, Settings } from 'lucide-react';
 import { useTranslation } from '@/components/providers/LanguageProvider';
 import { ROUTES } from '@/lib/constants';
 import { getNavLabelByPath } from '@/lib/i18n';
@@ -100,7 +100,13 @@ export function Header() {
                 })`
               : t.brand.viewAlerts
           }
-          className="relative inline-flex h-9 w-9 items-center justify-center rounded-xl text-ink-muted transition-colors hover:bg-mist hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean"
+          title={t.brand.viewAlerts}
+          className={cn(
+            'relative inline-flex h-9 w-9 items-center justify-center rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean',
+            pathname === ROUTES.ALERTS
+              ? 'bg-primary-50 text-ocean-strong'
+              : 'text-ink-muted hover:bg-mist hover:text-ink'
+          )}
         >
           <Bell className="h-5 w-5" aria-hidden="true" />
           {unreadAlertsCount > 0 ? (
@@ -111,6 +117,21 @@ export function Header() {
               {unreadAlertsCount > 99 ? '99+' : unreadAlertsCount}
             </span>
           ) : null}
+        </Link>
+
+        <Link
+          href={ROUTES.SETTINGS}
+          aria-label={isAr ? 'الإعدادات' : 'Settings'}
+          title={isAr ? 'الإعدادات' : 'Settings'}
+          aria-current={pathname === ROUTES.SETTINGS ? 'page' : undefined}
+          className={cn(
+            'inline-flex h-9 w-9 items-center justify-center rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean',
+            pathname === ROUTES.SETTINGS
+              ? 'bg-primary-50 text-ocean-strong'
+              : 'text-ink-muted hover:bg-mist hover:text-ink'
+          )}
+        >
+          <Settings className="h-5 w-5" aria-hidden="true" />
         </Link>
 
         <div className="flex items-center gap-2.5 border-s border-line ps-3">

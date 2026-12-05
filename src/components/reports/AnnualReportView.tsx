@@ -1,9 +1,11 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
+import { format, isValid, parseISO } from 'date-fns';
 import {
   AlertTriangle,
   Check,
+  Clock,
   Download,
   FileJson,
   Receipt,
@@ -26,6 +28,7 @@ import { useTranslation } from '@/components/providers/LanguageProvider';
 import { useExport, type ExportColumn } from '@/hooks/useExport';
 import { useSimulatedFetch } from '@/hooks/useSimulatedFetch';
 import {
+  localizeDateString,
   translateFleetGroup,
   translateGroupOption,
   translateMonthLabel,
@@ -33,11 +36,10 @@ import {
 } from '@/lib/i18n';
 import { formatEgp, formatNumber } from '@/lib/utils';
 import { api } from '@/services/api';
-import type { AnnualReportRow } from '@/types';
+import type { DailyReportRow } from '@/types';
 import { ReportPageLayout } from './ReportPageLayout';
 import { ReportSummaryStrip } from './ReportSummaryStrip';
 import { ReportFiguresGrid, type ReportFiguresSeries } from './ReportFiguresGrid';
-import { TrendSparkline } from './TrendSparkline';
 
 const MONTH_LABELS = [
   'Jan',
@@ -52,9 +54,14 @@ const MONTH_LABELS = [
   'Oct',
   'Nov',
   'Dec',
-];
+] as const;
 
 const PAGE_SIZE = 10;
+const FUEL_PRICE_EGP_PER_LITER = 15.5;
+
+interface DailyReportRowWithCost extends DailyReportRow {
+  totalFuelConsumedCostEgp: number;
+}
 
 const VEHICLE_GROUP_VALUES = [
   'all',
@@ -64,31 +71,55 @@ const VEHICLE_GROUP_VALUES = [
   'Group B',
 ] as const;
 
-function filterAnnualRows(
-  rows: AnnualReportRow[],
+function formatTripDate(isoDate: string, lang: Language): string {
+  try {
+    const parsed = parseISO(isoDate);
+    if (!isValid(parsed)) return isoDate;
+    return localizeDateString(format(parsed, 'MMM dd, yyyy'), lang);
+  } catch {
+    return isoDate;
+  }
+}
+
+function filterAnnualTripRows(
+  rows: DailyReportRowWithCost[],
   selectedYear: string,
   selectedGroup: string,
   selectedVehicle: string,
-  searchQuery: string
-): AnnualReportRow[] {
+  searchQuery: string,
+  lang: Language
+): DailyReportRowWithCost[] {
   const q = searchQuery.trim().toLowerCase();
   return rows.filter((row) => {
-    if (selectedYear !== 'all' && String(row.year) !== selectedYear) return false;
+    if (selectedYear !== 'all' && !row.date.startsWith(selectedYear)) return false;
     if (selectedGroup !== 'all' && row.fleetGroup !== selectedGroup) return false;
-    if (selectedVehicle !== 'all' && row.objectId !== selectedVehicle) return false;
+    if (selectedVehicle !== 'all' && row.name !== selectedVehicle) return false;
     if (q) {
-      const matchesId = row.objectId.toLowerCase().includes(q);
-      const matchesGroup = row.fleetGroup.toLowerCase().includes(q);
+      const matchesTrip = row.tripId.toLowerCase().includes(q);
+      const matchesName = row.name.toLowerCase().includes(q);
+      const matchesGroup =
+        row.fleetGroup.toLowerCase().includes(q) ||
+        translateFleetGroup(row.fleetGroup, lang).toLowerCase().includes(q);
+      const matchesDevice = row.deviceId.toLowerCase().includes(q);
       const matchesInvoice = row.invoiceRef.toLowerCase().includes(q);
-      const matchesYear = String(row.year).includes(q);
-      if (!matchesId && !matchesGroup && !matchesInvoice && !matchesYear) return false;
+      const matchesDate = row.date.includes(q);
+      if (
+        !matchesTrip &&
+        !matchesName &&
+        !matchesGroup &&
+        !matchesDevice &&
+        !matchesInvoice &&
+        !matchesDate
+      ) {
+        return false;
+      }
     }
     return true;
   });
 }
 
 function buildAnnualVehicleOptions(
-  rows: AnnualReportRow[],
+  rows: DailyReportRowWithCost[],
   selectedGroup: string,
   allVehiclesLabel: string,
   allInGroupLabel: string,
@@ -98,7 +129,7 @@ function buildAnnualVehicleOptions(
     selectedGroup === 'all'
       ? rows
       : rows.filter((row) => row.fleetGroup === selectedGroup);
-  const ids = Array.from(new Set(pool.map((row) => row.objectId))).sort();
+  const names = Array.from(new Set(pool.map((row) => row.name))).sort();
   return [
     {
       value: 'all',
@@ -107,7 +138,7 @@ function buildAnnualVehicleOptions(
           ? allVehiclesLabel
           : `${allInGroupLabel} ${translateFleetGroup(selectedGroup, lang)}`,
     },
-    ...ids.map((id) => ({ value: id, label: id })),
+    ...names.map((name) => ({ value: name, label: name })),
   ];
 }
 
@@ -136,7 +167,7 @@ interface AnnualFilterExportBarProps {
   resetLabel: string;
   jsonSavedLabel: string;
   exportedCsvLabel: string;
-  flexibleExportLabel: string;
+  exportReportLabel: string;
 }
 
 function AnnualFilterExportBar({
@@ -164,7 +195,7 @@ function AnnualFilterExportBar({
   resetLabel,
   jsonSavedLabel,
   exportedCsvLabel,
-  flexibleExportLabel,
+  exportReportLabel,
 }: AnnualFilterExportBarProps) {
   return (
     <section
@@ -207,8 +238,8 @@ function AnnualFilterExportBar({
             aria-label={isAr ? 'بحث في التقرير السنوي' : 'Search yearly report'}
             placeholder={
               isAr
-                ? 'ابحث بالمركبة أو المجموعة أو الفاتورة...'
-                : 'Search vehicle, group, invoice...'
+                ? 'ابحث برقم الرحلة أو المركبة أو الفاتورة...'
+                : 'Search trip ID, vehicle, invoice...'
             }
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
@@ -259,7 +290,7 @@ function AnnualFilterExportBar({
               )
             }
           >
-            {exportedFormat === 'csv' ? exportedCsvLabel : flexibleExportLabel}
+            {exportedFormat === 'csv' ? exportedCsvLabel : exportReportLabel}
           </Button>
         </div>
       </div>
@@ -290,11 +321,26 @@ export function AnnualReportView() {
   const [searchQuery, setSearchQuery] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
 
-  const { data, loading, error, refetch } = useSimulatedFetch(() => api.getAnnualReport(), []);
+  const { data, loading, error, refetch } = useSimulatedFetch(() => api.getDailyReport(), []);
 
-  const allRows = useMemo(() => data ?? [], [data]);
+  const allCompletedTrips = useMemo<DailyReportRowWithCost[]>(
+    () =>
+      (data ?? [])
+        .map((row) => ({
+          ...row,
+          totalFuelConsumedCostEgp: Math.round(
+            row.fuelConsumedLiters * FUEL_PRICE_EGP_PER_LITER
+          ),
+        }))
+        .sort((a, b) => {
+          const dateDiff = b.date.localeCompare(a.date);
+          if (dateDiff !== 0) return dateDiff;
+          return b.startTime.localeCompare(a.startTime);
+        }),
+    [data]
+  );
 
-  const yearOptions = useMemo(
+  const yearOptions = useMemo<SelectOption[]>(
     () => [
       { value: '2025', label: '2025' },
       { value: '2024', label: '2024' },
@@ -313,18 +359,33 @@ export function AnnualReportView() {
     [lang]
   );
 
-  const exportColumns = useMemo<ExportColumn<AnnualReportRow>[]>(
+  const tripExportColumns = useMemo<ExportColumn<DailyReportRowWithCost>[]>(
     () => [
-      { key: 'objectId', header: isAr ? 'المركبة' : 'Vehicle' },
+      { key: 'tripId', header: isAr ? 'رقم الرحلة' : 'Trip ID' },
+      { key: 'date', header: isAr ? 'التاريخ' : 'Date' },
+      { key: 'startTime', header: isAr ? 'وقت البداية' : 'Start Time' },
+      { key: 'endTime', header: isAr ? 'وقت النهاية' : 'End Time' },
+      { key: 'name', header: isAr ? 'المركبة' : 'Vehicle' },
       {
         key: 'fleetGroup',
         header: isAr ? 'مجموعة المركبات' : 'Vehicle Group',
         format: (val) => translateFleetGroup(String(val), lang),
       },
-      { key: 'year', header: isAr ? 'السنة' : 'Year' },
-      { key: 'completedTrips', header: isAr ? 'الرحلات المكتملة' : 'Completed Trips' },
-      { key: 'operatingHours', header: isAr ? 'ساعات التشغيل' : 'Operating Hours (hrs)' },
+      {
+        key: 'operatingHours',
+        header: isAr ? 'ساعات التشغيل' : 'Operating Hours (hrs)',
+        format: (val) => Number(val).toFixed(1),
+      },
       { key: 'totalDistance', header: isAr ? 'إجمالي المسافة (كم)' : 'Total Distance (km)' },
+      {
+        key: 'fuelConsumedLiters',
+        header: isAr ? 'إجمالي الوقود المستهلك (لتر)' : 'Total Fuel Consumed (Liters)',
+        format: (val) => Number(val).toFixed(1),
+      },
+      {
+        key: 'totalFuelConsumedCostEgp',
+        header: isAr ? 'إجمالي تكلفة الوقود المستهلك (ج.م)' : 'Total Fuel Consumed Cost (EGP)',
+      },
       {
         key: 'fuelRateKmPerL',
         header: isAr ? 'معدل الوقود (كم/لتر)' : 'Fuel Rate (km/L)',
@@ -350,66 +411,87 @@ export function AnnualReportView() {
         key: 'totalLeakCostEgp',
         header: isAr ? 'إجمالي تكلفة التسريب (ج.م)' : 'Total Leak Cost (EGP)',
       },
-      {
-        key: 'monthlyTrend',
-        header: isAr ? 'اتجاه 12 شهرًا (لتر)' : '12-Month Trend (Ltr)',
-        format: (val) => (Array.isArray(val) ? val.join(' | ') : String(val)),
-      },
       { key: 'invoiceRef', header: isAr ? 'مرجع الفاتورة' : 'Invoice Ref' },
     ],
     [isAr, lang]
   );
 
-  // ---- Derived rows & vehicle options per section ----
+  // ---- Derived options & filtered rows: Summary Cards ----
   const cardVehicleOptions = useMemo(
     () =>
       buildAnnualVehicleOptions(
-        allRows,
+        allCompletedTrips,
         cardGroup,
         t.common.allVehicles,
         t.common.allInGroup,
         lang
       ),
-    [allRows, cardGroup, lang, t]
+    [allCompletedTrips, cardGroup, lang, t]
   );
 
   const cardFilteredRows = useMemo(
-    () => filterAnnualRows(allRows, cardYear, cardGroup, cardVehicle, cardSearch),
-    [allRows, cardYear, cardGroup, cardVehicle, cardSearch]
+    () =>
+      filterAnnualTripRows(
+        allCompletedTrips,
+        cardYear,
+        cardGroup,
+        cardVehicle,
+        cardSearch,
+        lang
+      ),
+    [allCompletedTrips, cardYear, cardGroup, cardVehicle, cardSearch, lang]
   );
 
+  // ---- Derived options & filtered rows: Figures ----
   const figureVehicleOptions = useMemo(
     () =>
       buildAnnualVehicleOptions(
-        allRows,
+        allCompletedTrips,
         figureGroup,
         t.common.allVehicles,
         t.common.allInGroup,
         lang
       ),
-    [allRows, figureGroup, lang, t]
+    [allCompletedTrips, figureGroup, lang, t]
   );
 
   const figureFilteredRows = useMemo(
-    () => filterAnnualRows(allRows, figureYear, figureGroup, figureVehicle, figureSearch),
-    [allRows, figureYear, figureGroup, figureVehicle, figureSearch]
+    () =>
+      filterAnnualTripRows(
+        allCompletedTrips,
+        figureYear,
+        figureGroup,
+        figureVehicle,
+        figureSearch,
+        lang
+      ),
+    [allCompletedTrips, figureYear, figureGroup, figureVehicle, figureSearch, lang]
   );
 
+  // ---- Derived options & filtered rows: Table ----
   const vehicleOptions = useMemo(
     () =>
       buildAnnualVehicleOptions(
-        allRows,
+        allCompletedTrips,
         selectedGroup,
         t.common.allVehicles,
         t.common.allInGroup,
         lang
       ),
-    [allRows, selectedGroup, lang, t]
+    [allCompletedTrips, selectedGroup, lang, t]
   );
 
   const filteredRows = useMemo(
-    () => filterAnnualRows(allRows, selectedYear, selectedGroup, selectedVehicle, searchQuery),
-    [allRows, selectedYear, selectedGroup, selectedVehicle, searchQuery]
+    () =>
+      filterAnnualTripRows(
+        allCompletedTrips,
+        selectedYear,
+        selectedGroup,
+        selectedVehicle,
+        searchQuery,
+        lang
+      ),
+    [allCompletedTrips, selectedYear, selectedGroup, selectedVehicle, searchQuery, lang]
   );
 
   useEffect(() => {
@@ -422,6 +504,7 @@ export function AnnualReportView() {
     return filteredRows.slice(startIdx, startIdx + PAGE_SIZE);
   }, [filteredRows, currentPage]);
 
+  // ---- Summary Cards Metrics (By Trip) ----
   const summaryMetrics = useMemo(() => {
     const totals = cardFilteredRows.reduce(
       (acc, row) => ({
@@ -454,8 +537,12 @@ export function AnnualReportView() {
         : 0;
 
     return {
-      operatingHours: totals.operatingHours,
+      operatingHours: Number(totals.operatingHours.toFixed(1)),
       totalDistance: totals.totalDistance,
+      totalFuelConsumedLiters: Number(totals.fuelConsumedLiters.toFixed(1)),
+      totalFuelConsumedCostEgp: Math.round(
+        totals.fuelConsumedLiters * FUEL_PRICE_EGP_PER_LITER
+      ),
       fuelRateKmPerL,
       refuelCount: totals.refuelCount,
       totalRefueledLiters: totals.totalRefueledLiters,
@@ -466,81 +553,140 @@ export function AnnualReportView() {
     };
   }, [cardFilteredRows]);
 
+  // ---- Figures Time Series (By Trip, aggregated by month) ----
   const figuresSeries = useMemo<ReportFiguresSeries>(() => {
-    const monthlyBuckets = MONTH_LABELS.map((month) => ({
-      month: translateMonthLabel(month, lang),
-      operatingHours: 0,
-      totalDistance: 0,
-      fuelConsumedLiters: 0,
-      refuelCount: 0,
-      totalRefueledLiters: 0,
-      leakedLiters: 0,
-      totalRefuelCostEgp: 0,
-      totalLeakCostEgp: 0,
-    }));
+    type Bucket = {
+      label: string;
+      operatingHours: number;
+      totalDistance: number;
+      fuelConsumedLiters: number;
+      totalFuelConsumedCostEgp: number;
+      refuelCount: number;
+      totalRefueledLiters: number;
+      leakedLiters: number;
+      totalRefuelCostEgp: number;
+      totalLeakCostEgp: number;
+    };
 
-    for (const row of figureFilteredRows) {
-      const trend: number[] =
-        Array.isArray(row.monthlyTrend) && row.monthlyTrend.length === 12
-          ? row.monthlyTrend
-          : Array<number>(12).fill(1);
-      const trendSum = trend.reduce((sum, val) => sum + val, 0) || 12;
+    const buckets: Bucket[] = [];
 
-      for (let m = 0; m < 12; m += 1) {
-        const weight = trend[m] / trendSum;
-        const rateVariation = 1 + 0.03 * Math.sin(m * 0.7 + row.year);
-        const monthFuel = row.fuelConsumedLiters * weight;
-        const monthDist = row.totalDistance * weight * rateVariation;
+    if (figureYear !== 'all') {
+      const monthlyBuckets: Bucket[] = MONTH_LABELS.map((month) => ({
+        label: translateMonthLabel(month, lang),
+        operatingHours: 0,
+        totalDistance: 0,
+        fuelConsumedLiters: 0,
+        totalFuelConsumedCostEgp: 0,
+        refuelCount: 0,
+        totalRefueledLiters: 0,
+        leakedLiters: 0,
+        totalRefuelCostEgp: 0,
+        totalLeakCostEgp: 0,
+      }));
 
-        monthlyBuckets[m].operatingHours += row.operatingHours * weight;
-        monthlyBuckets[m].totalDistance += monthDist;
-        monthlyBuckets[m].fuelConsumedLiters += monthFuel;
-        monthlyBuckets[m].refuelCount += row.refuelCount * weight;
-        monthlyBuckets[m].totalRefueledLiters += row.totalRefueledLiters * weight;
-        monthlyBuckets[m].leakedLiters += row.leakedLiters * weight;
-        monthlyBuckets[m].totalRefuelCostEgp += row.totalRefuelCostEgp * weight;
-        monthlyBuckets[m].totalLeakCostEgp += row.totalLeakCostEgp * weight;
+      for (const row of figureFilteredRows) {
+        const monthIdx = Number(row.date.slice(5, 7)) - 1;
+        if (monthIdx < 0 || monthIdx > 11) continue;
+        const b = monthlyBuckets[monthIdx];
+        b.operatingHours += row.operatingHours;
+        b.totalDistance += row.totalDistance;
+        b.fuelConsumedLiters += row.fuelConsumedLiters;
+        b.totalFuelConsumedCostEgp += row.totalFuelConsumedCostEgp;
+        b.refuelCount += row.refuelCount;
+        b.totalRefueledLiters += row.totalRefueledLiters;
+        b.leakedLiters += row.leakedLiters;
+        b.totalRefuelCostEgp += row.totalRefuelCostEgp;
+        b.totalLeakCostEgp += row.totalLeakCostEgp;
       }
+
+      buckets.push(...monthlyBuckets);
+    } else {
+      const byYearMonth = new Map<string, Bucket>();
+
+      for (const row of figureFilteredRows) {
+        const ymKey = row.date.slice(0, 7);
+        const yearPart = ymKey.slice(0, 4);
+        const monthIdx = Number(ymKey.slice(5, 7)) - 1;
+        const monthName =
+          monthIdx >= 0 && monthIdx < 12 ? MONTH_LABELS[monthIdx] : ymKey;
+        const label = `${translateMonthLabel(monthName, lang)} ${yearPart}`;
+
+        const cur = byYearMonth.get(ymKey) ?? {
+          label,
+          operatingHours: 0,
+          totalDistance: 0,
+          fuelConsumedLiters: 0,
+          totalFuelConsumedCostEgp: 0,
+          refuelCount: 0,
+          totalRefueledLiters: 0,
+          leakedLiters: 0,
+          totalRefuelCostEgp: 0,
+          totalLeakCostEgp: 0,
+        };
+        cur.operatingHours += row.operatingHours;
+        cur.totalDistance += row.totalDistance;
+        cur.fuelConsumedLiters += row.fuelConsumedLiters;
+        cur.totalFuelConsumedCostEgp += row.totalFuelConsumedCostEgp;
+        cur.refuelCount += row.refuelCount;
+        cur.totalRefueledLiters += row.totalRefueledLiters;
+        cur.leakedLiters += row.leakedLiters;
+        cur.totalRefuelCostEgp += row.totalRefuelCostEgp;
+        cur.totalLeakCostEgp += row.totalLeakCostEgp;
+        byYearMonth.set(ymKey, cur);
+      }
+
+      const sorted = Array.from(byYearMonth.entries()).sort(([a], [b]) =>
+        a.localeCompare(b)
+      );
+      buckets.push(...sorted.map(([, bucket]) => bucket));
     }
 
     return {
-      operatingHours: monthlyBuckets.map((b) => ({
-        date: b.month,
-        value: Math.round(b.operatingHours),
+      operatingHours: buckets.map((b) => ({
+        date: b.label,
+        value: Number(b.operatingHours.toFixed(1)),
       })),
-      totalDistance: monthlyBuckets.map((b) => ({
-        date: b.month,
+      totalDistance: buckets.map((b) => ({
+        date: b.label,
         value: Math.round(b.totalDistance),
       })),
-      fuelRateKmPerL: monthlyBuckets.map((b) => ({
-        date: b.month,
+      totalFuelConsumedLiters: buckets.map((b) => ({
+        date: b.label,
+        value: Number(b.fuelConsumedLiters.toFixed(1)),
+      })),
+      totalFuelConsumedCostEgp: buckets.map((b) => ({
+        date: b.label,
+        value: Math.round(b.totalFuelConsumedCostEgp),
+      })),
+      fuelRateKmPerL: buckets.map((b) => ({
+        date: b.label,
         value:
           b.fuelConsumedLiters > 0
             ? Number((b.totalDistance / b.fuelConsumedLiters).toFixed(2))
             : 0,
       })),
-      refuelCount: monthlyBuckets.map((b) => ({
-        date: b.month,
-        value: Math.round(b.refuelCount),
+      refuelCount: buckets.map((b) => ({
+        date: b.label,
+        value: b.refuelCount,
       })),
-      totalRefueledLiters: monthlyBuckets.map((b) => ({
-        date: b.month,
+      totalRefueledLiters: buckets.map((b) => ({
+        date: b.label,
         value: Number(b.totalRefueledLiters.toFixed(1)),
       })),
-      leakedLiters: monthlyBuckets.map((b) => ({
-        date: b.month,
+      leakedLiters: buckets.map((b) => ({
+        date: b.label,
         value: Number(b.leakedLiters.toFixed(1)),
       })),
-      totalRefuelCostEgp: monthlyBuckets.map((b) => ({
-        date: b.month,
+      totalRefuelCostEgp: buckets.map((b) => ({
+        date: b.label,
         value: Math.round(b.totalRefuelCostEgp),
       })),
-      totalLeakCostEgp: monthlyBuckets.map((b) => ({
-        date: b.month,
+      totalLeakCostEgp: buckets.map((b) => ({
+        date: b.label,
         value: Math.round(b.totalLeakCostEgp),
       })),
     };
-  }, [figureFilteredRows, lang]);
+  }, [figureFilteredRows, figureYear, lang]);
 
   const figuresSubtitle = useMemo(() => {
     const scope =
@@ -554,27 +700,29 @@ export function AnnualReportView() {
     return `${scope} · ${periodLabel}`;
   }, [figureVehicle, figureGroup, figureYear, isAr, lang, t]);
 
+  // ---- Independent exports for Cards, Figures, and Table ----
   const cardExportSuffix = cardYear === 'all' ? 'all-years' : cardYear;
   const cardsExport = useExport(
     cardFilteredRows,
-    `yearly-cards-fuel-report-${cardExportSuffix}.csv`,
-    exportColumns
+    `yearly-cards-fuel-report-trips-${cardExportSuffix}.csv`,
+    tripExportColumns
   );
 
   const figureExportSuffix = figureYear === 'all' ? 'all-years' : figureYear;
   const figuresExport = useExport(
     figureFilteredRows,
-    `yearly-figures-fuel-report-${figureExportSuffix}.csv`,
-    exportColumns
+    `yearly-figures-fuel-report-trips-${figureExportSuffix}.csv`,
+    tripExportColumns
   );
 
   const exportSuffix = selectedYear === 'all' ? 'all-years' : selectedYear;
-  const { exportCSV, exportJSON, exporting, exportedFormat } = useExport(
+  const tableExport = useExport(
     filteredRows,
-    `yearly-fuel-report-${exportSuffix}.csv`,
-    exportColumns
+    `yearly-fuel-report-trips-${exportSuffix}.csv`,
+    tripExportColumns
   );
 
+  // ---- Filter Handlers ----
   const handleCardGroupChange = (group: string) => {
     setCardGroup(group);
     setCardVehicle('all');
@@ -615,20 +763,32 @@ export function AnnualReportView() {
   const hasActiveScope =
     selectedGroup !== 'all' || selectedVehicle !== 'all' || searchQuery.trim() !== '';
 
-  const columns = useMemo<DataTableColumn<AnnualReportRow>[]>(
+  const tripColumns = useMemo<DataTableColumn<DailyReportRowWithCost>[]>(
     () => [
       {
-        key: 'objectId',
-        header: isAr ? 'المركبة' : 'Vehicle',
+        key: 'tripId',
+        header: isAr ? 'الرحلة' : 'Trip',
         sortable: true,
         render: (val, row) => (
           <div>
-            <span className="font-mono text-xs font-semibold text-ink">{String(val)}</span>
-            <p className="text-[11px] text-ink-muted">
-              {formatNumber(row.completedTrips, 0)}{' '}
-              {isAr ? 'رحلة مكتملة' : 'completed trips'}
+            <span className="font-mono text-xs font-semibold text-ocean-strong">
+              {String(val)}
+            </span>
+            <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] text-ink-muted">
+              <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
+              <span>
+                {formatTripDate(row.date, lang)} · {row.startTime} – {row.endTime}
+              </span>
             </p>
           </div>
+        ),
+      },
+      {
+        key: 'name',
+        header: isAr ? 'المركبة' : 'Vehicle',
+        sortable: true,
+        render: (val) => (
+          <span className="font-mono text-xs font-semibold text-ink">{String(val)}</span>
         ),
       },
       {
@@ -642,22 +802,11 @@ export function AnnualReportView() {
         ),
       },
       {
-        key: 'year',
-        header: isAr ? 'السنة' : 'Year',
-        align: 'center',
-        sortable: true,
-        render: (val) => (
-          <Badge variant="info" size="sm">
-            {String(val)}
-          </Badge>
-        ),
-      },
-      {
         key: 'operatingHours',
         header: isAr ? 'ساعات التشغيل' : 'Operating Hours',
         align: 'right',
         sortable: true,
-        render: (val) => `${formatNumber(Number(val), 0)} ${t.common.hrs}`,
+        render: (val) => `${formatNumber(Number(val), 1)} ${t.common.hrs}`,
       },
       {
         key: 'totalDistance',
@@ -665,6 +814,28 @@ export function AnnualReportView() {
         align: 'right',
         sortable: true,
         render: (val) => `${formatNumber(Number(val), 0)} ${t.common.km}`,
+      },
+      {
+        key: 'fuelConsumedLiters',
+        header: isAr ? 'إجمالي الوقود المستهلك (لتر)' : 'Total Fuel Consumed (Ltr)',
+        align: 'right',
+        sortable: true,
+        render: (val) => (
+          <span className="font-semibold text-ink">
+            {formatNumber(Number(val), 1)} {t.common.ltr}
+          </span>
+        ),
+      },
+      {
+        key: 'totalFuelConsumedCostEgp',
+        header: isAr ? 'إجمالي تكلفة الوقود المستهلك (ج.م)' : 'Total Fuel Consumed Cost (EGP)',
+        align: 'right',
+        sortable: true,
+        render: (val) => (
+          <span className="font-semibold text-ocean-strong">
+            {formatEgp(Number(val), 0, lang)}
+          </span>
+        ),
       },
       {
         key: 'fuelRateKmPerL',
@@ -709,17 +880,6 @@ export function AnnualReportView() {
         },
       },
       {
-        key: 'monthlyTrend',
-        header: t.reports.annual.cols.trend,
-        align: 'center',
-        render: (val) => (
-          <TrendSparkline
-            values={Array.isArray(val) ? (val as number[]) : []}
-            color="#2A7EBD"
-          />
-        ),
-      },
-      {
         key: 'totalRefuelCostEgp',
         header: isAr ? 'إجمالي تكلفة التزود (ج.م)' : 'Total Refuel Cost (EGP)',
         align: 'right',
@@ -755,18 +915,21 @@ export function AnnualReportView() {
     [isAr, lang, t]
   );
 
+  const selectedYearLabel =
+    selectedYear === 'all' ? (isAr ? 'جميع السنوات' : 'All Years') : selectedYear;
+
   return (
     <ReportPageLayout
       title={isAr ? t.nav.annualReport : 'Yearly Fuel Report'}
       subtitle={
         isAr
-          ? 'تحليلات سنوية مستندة إلى الرحلات المكتملة فقط — يمكنك التصفية حسب السنة أو مجموعة المركبات أو مركبة محددة.'
-          : 'Trip-based yearly analytics compiled from completed trips only — filter by year, vehicle group, or specific vehicle.'
+          ? `تحليلات سنوية تفصيلية حسب الرحلات المكتملة (${selectedYearLabel}) — يمكنك التصفية حسب السنة أو مجموعة المركبات أو مركبة محددة.`
+          : `Trip-based yearly analytics (${selectedYearLabel}) — each row represents a completed trip, filtered by year, vehicle group, or specific vehicle.`
       }
-      onExport={exportCSV}
-      onExportJSON={exportJSON}
-      exporting={exporting}
-      exportedFormat={exportedFormat}
+      onExport={tableExport.exportCSV}
+      onExportJSON={tableExport.exportJSON}
+      exporting={tableExport.exporting}
+      exportedFormat={tableExport.exportedFormat}
       exportDisabled={loading || filteredRows.length === 0}
       mlBadge
       mlBadgeTooltip={t.reports.annual.mlTooltip}
@@ -778,7 +941,7 @@ export function AnnualReportView() {
               ariaLabel={
                 isAr
                   ? 'فلاتر وتصدير بطاقات الملخص للتقرير السنوي'
-                  : 'Annual report summary cards filters and export actions'
+                  : 'Yearly report summary cards filters and export actions'
               }
               selectedYear={cardYear}
               onYearChange={setCardYear}
@@ -802,7 +965,7 @@ export function AnnualReportView() {
               resetLabel={t.common.reset}
               jsonSavedLabel={t.common.jsonSaved}
               exportedCsvLabel={t.common.exportedCsv}
-              flexibleExportLabel={t.common.flexibleExport}
+              exportReportLabel={t.common.exportReport}
             />
             <ReportSummaryStrip metrics={summaryMetrics} />
           </div>
@@ -816,7 +979,7 @@ export function AnnualReportView() {
               ariaLabel={
                 isAr
                   ? 'فلاتر وتصدير الرسوم البيانية للتقرير السنوي'
-                  : 'Annual report figures filters and export actions'
+                  : 'Yearly report figures filters and export actions'
               }
               selectedYear={figureYear}
               onYearChange={setFigureYear}
@@ -840,7 +1003,7 @@ export function AnnualReportView() {
               resetLabel={t.common.reset}
               jsonSavedLabel={t.common.jsonSaved}
               exportedCsvLabel={t.common.exportedCsv}
-              flexibleExportLabel={t.common.flexibleExport}
+              exportReportLabel={t.common.exportReport}
             />
             <ReportFiguresGrid series={figuresSeries} subtitle={figuresSubtitle} />
           </div>
@@ -876,8 +1039,8 @@ export function AnnualReportView() {
             aria-label={isAr ? 'بحث في التقرير السنوي' : 'Search yearly report'}
             placeholder={
               isAr
-                ? 'ابحث بالمركبة أو المجموعة أو الفاتورة...'
-                : 'Search vehicle, group, invoice...'
+                ? 'ابحث برقم الرحلة أو المركبة أو الفاتورة...'
+                : 'Search trip ID, vehicle, invoice...'
             }
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
@@ -921,18 +1084,18 @@ export function AnnualReportView() {
         />
       ) : (
         <DataTable
-          columns={columns}
+          columns={tripColumns}
           data={paginatedRows}
-          rowKey={(row) => `${row.objectId}-${row.year}`}
+          rowKey={(row) => row.tripId}
           caption={
             isAr
-              ? 'التقرير السنوي لاستهلاك الوقود حسب الرحلات المكتملة'
-              : 'Yearly trip-based fleet fuel consumption report'
+              ? `الرحلات المكتملة الفردية للتقرير السنوي (${selectedYearLabel})`
+              : `Individual completed trips for ${selectedYearLabel}`
           }
           emptyMessage={
             isAr
-              ? 'لا توجد سجلات رحلات سنوية مكتملة تطابق الفلاتر الحالية.'
-              : 'No completed yearly trip records match your current filters.'
+              ? `لا توجد رحلات مكتملة مسجّلة للسنة المحددة (${selectedYearLabel}) تطابق الفلاتر الحالية.`
+              : `No completed trips recorded for ${selectedYearLabel} matching your current filters.`
           }
         />
       )}

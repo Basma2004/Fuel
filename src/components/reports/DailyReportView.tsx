@@ -42,6 +42,11 @@ import { ReportSummaryStrip } from './ReportSummaryStrip';
 import { ReportFiguresGrid, type ReportFiguresSeries } from './ReportFiguresGrid';
 
 const PAGE_SIZE = 15;
+const FUEL_PRICE_EGP_PER_LITER = 15.5;
+
+interface DailyReportRowWithCost extends DailyReportRow {
+  totalFuelConsumedCostEgp: number;
+}
 
 const VEHICLE_GROUP_VALUES = [
   'all',
@@ -62,12 +67,12 @@ function formatReportDate(isoDate: string, lang: Language): string {
 }
 
 function filterDailyRows(
-  rows: DailyReportRow[],
+  rows: DailyReportRowWithCost[],
   selectedDay: string,
   selectedGroup: string,
   selectedVehicle: string,
   searchQuery: string
-): DailyReportRow[] {
+): DailyReportRowWithCost[] {
   const q = searchQuery.trim().toLowerCase();
   return rows.filter((row) => {
     if (selectedDay && row.date !== selectedDay) return false;
@@ -300,7 +305,14 @@ export function DailyReportView() {
 
   const { data, loading, error, refetch } = useSimulatedFetch(() => api.getDailyReport(), []);
 
-  const allRows = useMemo(() => data ?? [], [data]);
+  const allRows = useMemo<DailyReportRowWithCost[]>(
+    () =>
+      (data ?? []).map((row) => ({
+        ...row,
+        totalFuelConsumedCostEgp: Math.round(row.fuelConsumedLiters * FUEL_PRICE_EGP_PER_LITER),
+      })),
+    [data]
+  );
 
   const vehicleGroupOptions = useMemo(
     () =>
@@ -311,7 +323,7 @@ export function DailyReportView() {
     [lang]
   );
 
-  const exportColumns = useMemo<ExportColumn<DailyReportRow>[]>(
+  const exportColumns = useMemo<ExportColumn<DailyReportRowWithCost>[]>(
     () => [
       { key: 'tripId', header: isAr ? 'رقم الرحلة' : 'Trip ID' },
       { key: 'date', header: isAr ? 'اليوم' : 'Day' },
@@ -329,6 +341,15 @@ export function DailyReportView() {
         format: (val) => Number(val).toFixed(1),
       },
       { key: 'totalDistance', header: isAr ? 'إجمالي المسافة (كم)' : 'Total Distance (km)' },
+      {
+        key: 'fuelConsumedLiters',
+        header: isAr ? 'إجمالي الوقود المستهلك (لتر)' : 'Total Fuel Consumed (Liters)',
+        format: (val) => Number(val).toFixed(1),
+      },
+      {
+        key: 'totalFuelConsumedCostEgp',
+        header: isAr ? 'إجمالي تكلفة الوقود المستهلك (ج.م)' : 'Total Fuel Consumed Cost (EGP)',
+      },
       {
         key: 'fuelRateKmPerL',
         header: isAr ? 'معدل الوقود (كم/لتر)' : 'Fuel Rate (km/L)',
@@ -455,6 +476,8 @@ export function DailyReportView() {
     return {
       operatingHours: Number(totals.operatingHours.toFixed(1)),
       totalDistance: totals.totalDistance,
+      totalFuelConsumedLiters: Number(totals.fuelConsumedLiters.toFixed(1)),
+      totalFuelConsumedCostEgp: Math.round(totals.fuelConsumedLiters * FUEL_PRICE_EGP_PER_LITER),
       fuelRateKmPerL,
       refuelCount: totals.refuelCount,
       totalRefueledLiters: totals.totalRefueledLiters,
@@ -472,6 +495,7 @@ export function DailyReportView() {
         operatingHours: number;
         totalDistance: number;
         fuelConsumedLiters: number;
+        totalFuelConsumedCostEgp: number;
         refuelCount: number;
         totalRefueledLiters: number;
         leakedLiters: number;
@@ -486,6 +510,7 @@ export function DailyReportView() {
         operatingHours: 0,
         totalDistance: 0,
         fuelConsumedLiters: 0,
+        totalFuelConsumedCostEgp: 0,
         refuelCount: 0,
         totalRefueledLiters: 0,
         leakedLiters: 0,
@@ -495,6 +520,7 @@ export function DailyReportView() {
       cur.operatingHours += row.operatingHours;
       cur.totalDistance += row.totalDistance;
       cur.fuelConsumedLiters += row.fuelConsumedLiters;
+      cur.totalFuelConsumedCostEgp += row.totalFuelConsumedCostEgp;
       cur.refuelCount += row.refuelCount;
       cur.totalRefueledLiters += row.totalRefueledLiters;
       cur.leakedLiters += row.leakedLiters;
@@ -511,6 +537,14 @@ export function DailyReportView() {
         value: Number(v.operatingHours.toFixed(1)),
       })),
       totalDistance: sortedSlots.map(([date, v]) => ({ date, value: v.totalDistance })),
+      totalFuelConsumedLiters: sortedSlots.map(([date, v]) => ({
+        date,
+        value: Number(v.fuelConsumedLiters.toFixed(1)),
+      })),
+      totalFuelConsumedCostEgp: sortedSlots.map(([date, v]) => ({
+        date,
+        value: Math.round(v.totalFuelConsumedCostEgp),
+      })),
       fuelRateKmPerL: sortedSlots.map(([date, v]) => ({
         date,
         value:
@@ -606,7 +640,7 @@ export function DailyReportView() {
   const hasActiveScope =
     selectedGroup !== 'all' || selectedVehicle !== 'all' || searchQuery.trim() !== '';
 
-  const columns = useMemo<DataTableColumn<DailyReportRow>[]>(
+  const columns = useMemo<DataTableColumn<DailyReportRowWithCost>[]>(
     () => [
       {
         key: 'tripId',
@@ -657,6 +691,28 @@ export function DailyReportView() {
         align: 'right',
         sortable: true,
         render: (val) => `${formatNumber(Number(val), 0)} ${t.common.km}`,
+      },
+      {
+        key: 'fuelConsumedLiters',
+        header: isAr ? 'إجمالي الوقود المستهلك (لتر)' : 'Total Fuel Consumed (Ltr)',
+        align: 'right',
+        sortable: true,
+        render: (val) => (
+          <span className="font-semibold text-ink">
+            {formatNumber(Number(val), 1)} {t.common.ltr}
+          </span>
+        ),
+      },
+      {
+        key: 'totalFuelConsumedCostEgp',
+        header: isAr ? 'إجمالي تكلفة الوقود المستهلك (ج.م)' : 'Total Fuel Consumed Cost (EGP)',
+        align: 'right',
+        sortable: true,
+        render: (val) => (
+          <span className="font-semibold text-ocean-strong">
+            {formatEgp(Number(val), 0, lang)}
+          </span>
+        ),
       },
       {
         key: 'fuelRateKmPerL',
@@ -782,7 +838,7 @@ export function DailyReportView() {
               resetLabel={t.common.reset}
               jsonSavedLabel={t.common.jsonSaved}
               exportedCsvLabel={t.common.exportedCsv}
-              flexibleExportLabel={t.common.flexibleExport}
+              flexibleExportLabel={t.common.exportReport}
             />
             <ReportSummaryStrip metrics={summaryMetrics} />
           </div>
@@ -819,7 +875,7 @@ export function DailyReportView() {
               resetLabel={t.common.reset}
               jsonSavedLabel={t.common.jsonSaved}
               exportedCsvLabel={t.common.exportedCsv}
-              flexibleExportLabel={t.common.flexibleExport}
+              flexibleExportLabel={t.common.exportReport}
             />
             <ReportFiguresGrid series={figuresSeries} subtitle={figuresSubtitle} />
           </div>

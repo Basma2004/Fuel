@@ -1478,6 +1478,7 @@ export function translateKpiValue(id: string, formattedValue: string, lang: Lang
   }
   return formattedValue
     .replace(' Ltr', ' لتر')
+    .replace(' km/L', ' كم/لتر')
     .replace(' km/l', ' كم/لتر')
     .replace(' km', ' كم')
     .replace('EGP ', 'ج.م ');
@@ -1576,6 +1577,8 @@ export function getNavLabelByPath(path: string, lang: Language): string {
       return t.driverRateReport;
     case '/object-register':
       return t.objectRegister;
+    case '/settings':
+      return lang === 'ar' ? 'الإعدادات' : 'Settings';
     case '/test-ui':
       return t.uiShowcase;
     default:

@@ -268,10 +268,16 @@ interface AlertFilterBarProps {
   onSearchChange: (value: string) => void;
   hasActiveFilters: boolean;
   onReset: () => void;
+  onExportCSV: () => void;
+  exporting: boolean;
+  exportedFormat: 'csv' | 'json' | null;
+  exportDisabled: boolean;
   typeAriaLabel: string;
   statusAriaLabel: string;
   searchPlaceholder: string;
   resetLabel: string;
+  exportLabel: string;
+  exportedLabel: string;
 }
 
 function AlertFilterBar({
@@ -289,10 +295,16 @@ function AlertFilterBar({
   onSearchChange,
   hasActiveFilters,
   onReset,
+  onExportCSV,
+  exporting,
+  exportedFormat,
+  exportDisabled,
   typeAriaLabel,
   statusAriaLabel,
   searchPlaceholder,
   resetLabel,
+  exportLabel,
+  exportedLabel,
 }: AlertFilterBarProps) {
   return (
     <section
@@ -305,44 +317,63 @@ function AlertFilterBar({
         </span>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3">
-        <Select
-          aria-label={typeAriaLabel}
-          value={typeFilter}
-          onChange={(e) => onTypeChange(e.target.value)}
-          options={typeOptions}
-          wrapperClassName="w-full sm:w-52"
-        />
-        <Select
-          aria-label={statusAriaLabel}
-          value={statusFilter}
-          onChange={(e) => onStatusChange(e.target.value)}
-          options={statusOptions}
-          wrapperClassName="w-full sm:w-44"
-        />
-        <DateRangePicker
-          startDate={dateRange.start}
-          endDate={dateRange.end}
-          onChange={onDateRangeChange}
-        />
-        <Input
-          aria-label={searchPlaceholder}
-          placeholder={searchPlaceholder}
-          value={searchQuery}
-          onChange={(e) => onSearchChange(e.target.value)}
-          leftIcon={<Search className="h-4 w-4" />}
-          wrapperClassName="w-full sm:w-56"
-        />
-        {hasActiveFilters ? (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={onReset}
-            leftIcon={<RotateCcw className="h-3.5 w-3.5" />}
-          >
-            {resetLabel}
-          </Button>
-        ) : null}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <Select
+            aria-label={typeAriaLabel}
+            value={typeFilter}
+            onChange={(e) => onTypeChange(e.target.value)}
+            options={typeOptions}
+            wrapperClassName="w-full sm:w-52"
+          />
+          <Select
+            aria-label={statusAriaLabel}
+            value={statusFilter}
+            onChange={(e) => onStatusChange(e.target.value)}
+            options={statusOptions}
+            wrapperClassName="w-full sm:w-44"
+          />
+          <DateRangePicker
+            startDate={dateRange.start}
+            endDate={dateRange.end}
+            onChange={onDateRangeChange}
+          />
+          <Input
+            aria-label={searchPlaceholder}
+            placeholder={searchPlaceholder}
+            value={searchQuery}
+            onChange={(e) => onSearchChange(e.target.value)}
+            leftIcon={<Search className="h-4 w-4" />}
+            wrapperClassName="w-full sm:w-56"
+          />
+          {hasActiveFilters ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={onReset}
+              leftIcon={<RotateCcw className="h-3.5 w-3.5" />}
+            >
+              {resetLabel}
+            </Button>
+          ) : null}
+        </div>
+
+        <Button
+          variant="primary"
+          size="md"
+          loading={exporting}
+          disabled={exportDisabled}
+          onClick={onExportCSV}
+          leftIcon={
+            exportedFormat === 'csv' ? (
+              <Check className="h-4 w-4" />
+            ) : (
+              <Download className="h-4 w-4" />
+            )
+          }
+        >
+          {exportedFormat === 'csv' ? exportedLabel : exportLabel}
+        </Button>
       </div>
     </section>
   );
@@ -625,9 +656,29 @@ export function AlertsView() {
     [isAr, lang, t]
   );
 
-  const { exportCSV, exporting, exportedFormat } = useExport(
+  const cardExportRows = useMemo(
+    () =>
+      cardTypeFilter === 'all'
+        ? cardScopedAlerts
+        : cardScopedAlerts.filter((a) => a.type === cardTypeFilter),
+    [cardScopedAlerts, cardTypeFilter]
+  );
+
+  const cardsExport = useExport(
+    cardExportRows,
+    `fuel-alerts-cards-${cardDateRange.start}_to_${cardDateRange.end}.csv`,
+    exportColumns
+  );
+
+  const figuresExport = useExport(
+    figureFilteredAlerts,
+    `fuel-alerts-figures-${figureDateRange.start}_to_${figureDateRange.end}.csv`,
+    exportColumns
+  );
+
+  const tableExport = useExport(
     filteredAlerts,
-    `alerts-export-${dateRange.end}.csv`,
+    `fuel-alerts-report-${dateRange.start}_to_${dateRange.end}.csv`,
     exportColumns
   );
 
@@ -804,23 +855,6 @@ export function AlertsView() {
               {t.alerts.acknowledgeVisible} ({visibleUnackCount})
             </Button>
           ) : null}
-
-          <Button
-            variant="primary"
-            size="md"
-            loading={exporting}
-            disabled={loading || filteredAlerts.length === 0}
-            onClick={exportCSV}
-            leftIcon={
-              exportedFormat === 'csv' ? (
-                <Check className="h-4 w-4" />
-              ) : (
-                <Download className="h-4 w-4" />
-              )
-            }
-          >
-            {exportedFormat === 'csv' ? t.alerts.alertsExported : t.alerts.exportAlerts}
-          </Button>
         </div>
       </div>
 
@@ -839,7 +873,7 @@ export function AlertsView() {
       <div className="space-y-4">
         <AlertFilterBar
           sectionLabel={isAr ? 'عناصر تحكم بطاقات الملخص' : 'Summary Cards Controls'}
-          ariaLabel={isAr ? 'فلاتر بطاقات ملخص التنبيهات' : 'Alert summary cards filters'}
+          ariaLabel={isAr ? 'فلاتر وتصدير بطاقات ملخص التنبيهات' : 'Alert summary cards filters and export'}
           typeFilter={cardTypeFilter}
           onTypeChange={setCardTypeFilter}
           typeOptions={alertTypeOptions}
@@ -852,10 +886,16 @@ export function AlertsView() {
           onSearchChange={setCardSearchQuery}
           hasActiveFilters={hasActiveCardFilters}
           onReset={handleResetCardFilters}
+          onExportCSV={cardsExport.exportCSV}
+          exporting={cardsExport.exporting}
+          exportedFormat={cardsExport.exportedFormat}
+          exportDisabled={loading || cardExportRows.length === 0}
           typeAriaLabel={t.alerts.allAlertTypes}
           statusAriaLabel={t.alerts.allStatuses}
           searchPlaceholder={t.alerts.searchPlaceholder}
           resetLabel={t.common.reset}
+          exportLabel={t.common.exportReport}
+          exportedLabel={t.common.reportExported}
         />
 
         <section
@@ -910,7 +950,7 @@ export function AlertsView() {
       <div className="space-y-4">
         <AlertFilterBar
           sectionLabel={isAr ? 'عناصر تحكم الرسوم البيانية' : 'Figures Controls'}
-          ariaLabel={isAr ? 'فلاتر الرسوم البيانية للتنبيهات' : 'Alert figures filters'}
+          ariaLabel={isAr ? 'فلاتر وتصدير الرسوم البيانية للتنبيهات' : 'Alert figures filters and export'}
           typeFilter={figureTypeFilter}
           onTypeChange={setFigureTypeFilter}
           typeOptions={alertTypeOptions}
@@ -923,10 +963,16 @@ export function AlertsView() {
           onSearchChange={setFigureSearchQuery}
           hasActiveFilters={hasActiveFigureFilters}
           onReset={handleResetFigureFilters}
+          onExportCSV={figuresExport.exportCSV}
+          exporting={figuresExport.exporting}
+          exportedFormat={figuresExport.exportedFormat}
+          exportDisabled={loading || figureFilteredAlerts.length === 0}
           typeAriaLabel={t.alerts.allAlertTypes}
           statusAriaLabel={t.alerts.allStatuses}
           searchPlaceholder={t.alerts.searchPlaceholder}
           resetLabel={t.common.reset}
+          exportLabel={t.common.exportReport}
+          exportedLabel={t.common.reportExported}
         />
 
         <section aria-label={t.alerts.figuresTitle} className="space-y-3">
@@ -964,7 +1010,7 @@ export function AlertsView() {
       <div className="space-y-4">
         <AlertFilterBar
           sectionLabel={isAr ? 'عناصر تحكم جدول التنبيهات' : 'Table Controls'}
-          ariaLabel={isAr ? 'فلاتر جدول التنبيهات' : 'Alert table filters'}
+          ariaLabel={isAr ? 'فلاتر وتصدير جدول التنبيهات' : 'Alert table filters and export'}
           typeFilter={typeFilter}
           onTypeChange={setTypeFilter}
           typeOptions={alertTypeOptions}
@@ -977,10 +1023,16 @@ export function AlertsView() {
           onSearchChange={setSearchQuery}
           hasActiveFilters={hasActiveTableFilters}
           onReset={handleResetTableFilters}
+          onExportCSV={tableExport.exportCSV}
+          exporting={tableExport.exporting}
+          exportedFormat={tableExport.exportedFormat}
+          exportDisabled={loading || filteredAlerts.length === 0}
           typeAriaLabel={t.alerts.allAlertTypes}
           statusAriaLabel={t.alerts.allStatuses}
           searchPlaceholder={t.alerts.searchPlaceholder}
           resetLabel={t.common.reset}
+          exportLabel={t.common.exportReport}
+          exportedLabel={t.common.reportExported}
         />
 
         {focusedAlertId ? (

@@ -8,6 +8,8 @@ import type { TimeSeriesDataPoint } from '@/types';
 export interface ReportFiguresSeries {
   operatingHours: TimeSeriesDataPoint[];
   totalDistance: TimeSeriesDataPoint[];
+  totalFuelConsumedLiters: TimeSeriesDataPoint[];
+  totalFuelConsumedCostEgp: TimeSeriesDataPoint[];
   fuelRateKmPerL: TimeSeriesDataPoint[];
   refuelCount: TimeSeriesDataPoint[];
   totalRefueledLiters: TimeSeriesDataPoint[];
@@ -34,8 +36,8 @@ export function ReportFiguresGrid({
     <section
       aria-label={
         isAr
-          ? 'الرسوم البيانية لساعات التشغيل والمسافة ومعدل الوقود والتزود والتسريب والتكاليف'
-          : 'Report figures for operating hours, distance, fuel rate, refueling, leaks, and costs'
+          ? 'الرسوم البيانية لساعات التشغيل والمسافة والوقود المستهلك وتكلفته ومعدل الوقود والتزود والتسريب والتكاليف'
+          : 'Report figures for operating hours, distance, fuel consumed and cost, fuel rate, refueling, leaks, and costs'
       }
       className="grid grid-cols-1 gap-6 lg:grid-cols-2"
     >
@@ -54,6 +56,24 @@ export function ReportFiguresGrid({
         data={series.totalDistance}
         color="#48B0B8"
         valueType="km"
+        showTimeframeToggle={false}
+        loading={loading}
+      />
+      <AreaChart
+        title={isAr ? 'إجمالي الوقود المستهلك' : 'Total Fuel Consumed'}
+        subtitle={subtitle}
+        data={series.totalFuelConsumedLiters}
+        color="#0E7490"
+        valueType="liters"
+        showTimeframeToggle={false}
+        loading={loading}
+      />
+      <AreaChart
+        title={isAr ? 'إجمالي تكلفة الوقود المستهلك' : 'Total Fuel Consumed Cost'}
+        subtitle={subtitle}
+        data={series.totalFuelConsumedCostEgp}
+        color="#15803D"
+        valueType="egp"
         showTimeframeToggle={false}
         loading={loading}
       />

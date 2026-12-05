@@ -13,6 +13,7 @@ export const ROUTES = {
   MOBILE_USAGE_REPORT: '/mobile-usage-report',
   DRIVER_RATE_REPORT: '/driver-rate-report',
   OBJECT_REGISTER: '/object-register',
+  SETTINGS: '/settings',
 } as const;
 
 export type RoutePath = (typeof ROUTES)[keyof typeof ROUTES];

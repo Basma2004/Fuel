@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   Banknote,
   Droplets,
+  Flame,
   Fuel,
   Gauge,
   Route,
@@ -16,6 +17,8 @@ import { formatEgp, formatNumber } from '@/lib/utils';
 export interface ReportMetricsSummary {
   operatingHours: number;
   totalDistance: number;
+  totalFuelConsumedLiters: number;
+  totalFuelConsumedCostEgp: number;
   fuelRateKmPerL: number;
   refuelCount: number;
   totalRefueledLiters: number;
@@ -36,7 +39,7 @@ export function ReportSummaryStrip({ metrics }: ReportSummaryStripProps) {
   return (
     <section
       aria-label={isAr ? 'ملخص مؤشرات التقرير' : 'Report summary metrics'}
-      className="grid grid-cols-2 gap-3 sm:grid-cols-4"
+      className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5"
     >
       <div className="rounded-card border border-line/80 bg-white px-4 py-3 shadow-card">
         <div className="flex items-center justify-between gap-2">
@@ -60,6 +63,30 @@ export function ReportSummaryStrip({ metrics }: ReportSummaryStripProps) {
         </div>
         <p className="mt-1.5 text-lg font-bold text-ink">
           {formatNumber(metrics.totalDistance, 0)} {t.common.km}
+        </p>
+      </div>
+
+      <div className="rounded-card border border-line/80 bg-white px-4 py-3 shadow-card">
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-xs font-medium text-ink-muted">
+            {isAr ? 'إجمالي الوقود المستهلك' : 'Total Fuel Consumed'}
+          </p>
+          <Flame className="h-4 w-4 shrink-0 text-warning-dark" aria-hidden="true" />
+        </div>
+        <p className="mt-1.5 text-lg font-bold text-ink">
+          {formatNumber(metrics.totalFuelConsumedLiters, 1)} {t.common.ltr}
+        </p>
+      </div>
+
+      <div className="rounded-card border border-line/80 bg-white px-4 py-3 shadow-card">
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-xs font-medium text-ink-muted">
+            {isAr ? 'إجمالي تكلفة الوقود المستهلك' : 'Total Fuel Consumed Cost'}
+          </p>
+          <Banknote className="h-4 w-4 shrink-0 text-ocean-strong" aria-hidden="true" />
+        </div>
+        <p className="mt-1.5 text-lg font-bold text-ocean-strong">
+          {formatEgp(metrics.totalFuelConsumedCostEgp, 0, lang)}
         </p>
       </div>
 

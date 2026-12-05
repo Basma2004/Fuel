@@ -107,7 +107,7 @@ export function ReportPageLayout({
               )
             }
           >
-            {exportedFormat === 'csv' ? t.common.exportedCsv : t.common.flexibleExport}
+            {exportedFormat === 'csv' ? t.common.exportedCsv : t.common.exportReport}
           </Button>
         </div>
       </section>

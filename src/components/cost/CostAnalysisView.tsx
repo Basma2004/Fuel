@@ -4,7 +4,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { addMinutes, differenceInMinutes, format, isValid, parseISO } from 'date-fns';
 import {
   AlertTriangle,
-  Banknote,
   CalendarClock,
   Check,
   Download,
@@ -58,6 +57,11 @@ const VEHICLE_GROUP_VALUES = [
   'Group B',
 ] as const;
 
+interface CostVehicleRow extends VehicleCostEfficiencyRow {
+  totalRefuelingCostEgp: number;
+  totalFuelConsumedCostEgp: number;
+}
+
 function getPeriodScale(start: string, end: string): number {
   if (!start || !end) return 1 / 365;
   const s = parseISO(start);
@@ -69,19 +73,26 @@ function getPeriodScale(start: string, end: string): number {
 
 function scaleVehiclesForPeriod(
   vehicles: VehicleCostEfficiencyRow[],
-  scale: number
-): VehicleCostEfficiencyRow[] {
+  scale: number,
+  unitPriceEgp: number
+): CostVehicleRow[] {
   return vehicles.map((v) => {
     const distanceKm = Math.max(1, Math.round(v.distanceKm * scale));
     const operatingHours = Math.max(1, Number((v.operatingHours * scale).toFixed(1)));
     const fuelConsumedLiters = Number(Math.max(0.5, v.fuelConsumedLiters * scale).toFixed(1));
+    const leakedLiters = Number((v.leakedLiters * scale).toFixed(1));
     const totalFuelCostEgp = Math.max(10, Math.round(v.totalFuelCostEgp * scale));
+    const totalFuelConsumedCostEgp = Math.round(fuelConsumedLiters * unitPriceEgp);
+    const totalRefueledLiters = Number((fuelConsumedLiters * 1.045 + leakedLiters).toFixed(1));
+    const totalRefuelingCostEgp = Math.round(totalRefueledLiters * unitPriceEgp);
     return {
       ...v,
       distanceKm,
       operatingHours,
       fuelConsumedLiters,
       totalFuelCostEgp,
+      totalRefuelingCostEgp,
+      totalFuelConsumedCostEgp,
       plannedBudgetEgp: Math.round(v.plannedBudgetEgp * scale),
       costPerKmEgp: distanceKm > 0 ? Number((totalFuelCostEgp / distanceKm).toFixed(2)) : 0,
       costPerOperatingHourEgp:
@@ -89,7 +100,7 @@ function scaleVehiclesForPeriod(
       idleHours: Number((v.idleHours * scale).toFixed(1)),
       idleFuelLiters: Number((v.idleFuelLiters * scale).toFixed(1)),
       idleWasteCostEgp: Math.round(v.idleWasteCostEgp * scale),
-      leakedLiters: Number((v.leakedLiters * scale).toFixed(1)),
+      leakedLiters,
       leakLossCostEgp: Math.round(v.leakLossCostEgp * scale),
       potentialSavingsEgp: Math.round(v.potentialSavingsEgp * scale),
     };
@@ -97,7 +108,7 @@ function scaleVehiclesForPeriod(
 }
 
 function buildCostVehicleOptions(
-  vehicles: VehicleCostEfficiencyRow[],
+  vehicles: CostVehicleRow[],
   selectedGroup: string,
   allVehiclesLabel: string,
   allInGroupLabel: string,
@@ -123,10 +134,10 @@ function buildCostVehicleOptions(
 }
 
 function filterScopedVehicles(
-  vehicles: VehicleCostEfficiencyRow[],
+  vehicles: CostVehicleRow[],
   selectedGroup: string,
   selectedVehicle: string
-): VehicleCostEfficiencyRow[] {
+): CostVehicleRow[] {
   return vehicles.filter((v) => {
     if (selectedGroup !== 'all' && v.fleetGroup !== selectedGroup) return false;
     if (selectedVehicle !== 'all' && v.vehicleNo !== selectedVehicle) return false;
@@ -137,15 +148,18 @@ function filterScopedVehicles(
 function buildCostTrendSeries(
   startDateTime: string,
   endDateTime: string,
-  scopedVehicles: VehicleCostEfficiencyRow[],
+  scopedVehicles: CostVehicleRow[],
   seedKey: string
 ): {
-  totalFuelCost: TimeSeriesDataPoint[];
+  totalRefuelingCost: TimeSeriesDataPoint[];
+  totalFuelConsumedCost: TimeSeriesDataPoint[];
   costPerKm: TimeSeriesDataPoint[];
   leakLoss: TimeSeriesDataPoint[];
   costPerOperatingHour: TimeSeriesDataPoint[];
 } {
   const totalCost = scopedVehicles.reduce((sum, v) => sum + v.totalFuelCostEgp, 0);
+  const totalRefueling = scopedVehicles.reduce((sum, v) => sum + v.totalRefuelingCostEgp, 0);
+  const totalConsumed = scopedVehicles.reduce((sum, v) => sum + v.totalFuelConsumedCostEgp, 0);
   const totalDistance = scopedVehicles.reduce((sum, v) => sum + v.distanceKm, 0);
   const totalHours = scopedVehicles.reduce((sum, v) => sum + v.operatingHours, 0);
   const totalLeak = scopedVehicles.reduce((sum, v) => sum + v.leakLossCostEgp, 0);
@@ -177,7 +191,8 @@ function buildCostTrendSeries(
   }
   const weightSum = rawWeights.reduce((acc, w) => acc + w, 0) || bucketCount;
 
-  const totalFuelCost: TimeSeriesDataPoint[] = [];
+  const totalRefuelingCost: TimeSeriesDataPoint[] = [];
+  const totalFuelConsumedCost: TimeSeriesDataPoint[] = [];
   const costPerKm: TimeSeriesDataPoint[] = [];
   const leakLoss: TimeSeriesDataPoint[] = [];
   const costPerOperatingHour: TimeSeriesDataPoint[] = [];
@@ -192,13 +207,17 @@ function buildCostTrendSeries(
       : format(pointTime, 'yyyy-MM-dd');
 
     const w = rawWeights[i] / weightSum;
+    const refuelWeight = rawWeights[(i + 1) % bucketCount] / weightSum;
     const rateJitter = 1 + 0.06 * Math.sin(i * 1.1 + seed * 0.05);
-    const leakWeight =
-      rawWeights[(i + 2) % bucketCount] / weightSum;
+    const leakWeight = rawWeights[(i + 2) % bucketCount] / weightSum;
 
-    totalFuelCost.push({
+    totalRefuelingCost.push({
       date: dateKey,
-      value: Math.round(totalCost * w),
+      value: Math.round(totalRefueling * refuelWeight),
+    });
+    totalFuelConsumedCost.push({
+      date: dateKey,
+      value: Math.round(totalConsumed * w),
     });
     costPerKm.push({
       date: dateKey,
@@ -215,7 +234,8 @@ function buildCostTrendSeries(
   }
 
   return {
-    totalFuelCost,
+    totalRefuelingCost,
+    totalFuelConsumedCost,
     costPerKm,
     leakLoss,
     costPerOperatingHour,
@@ -383,7 +403,7 @@ export function CostAnalysisView() {
     [lang]
   );
 
-  const exportColumns = useMemo<ExportColumn<VehicleCostEfficiencyRow>[]>(
+  const exportColumns = useMemo<ExportColumn<CostVehicleRow>[]>(
     () => [
       { key: 'vehicleNo', header: isAr ? 'المركبة' : 'Vehicle' },
       {
@@ -393,7 +413,14 @@ export function CostAnalysisView() {
       },
       { key: 'distanceKm', header: isAr ? 'المسافة (كم)' : 'Distance (km)' },
       { key: 'operatingHours', header: isAr ? 'ساعات التشغيل' : 'Operating Hours (hrs)' },
-      { key: 'totalFuelCostEgp', header: isAr ? 'إجمالي تكلفة الوقود (ج.م)' : 'Total Fuel Cost (EGP)' },
+      {
+        key: 'totalRefuelingCostEgp',
+        header: isAr ? 'إجمالي تكلفة التزود بالوقود (ج.م)' : 'Total Refueling Cost (EGP)',
+      },
+      {
+        key: 'totalFuelConsumedCostEgp',
+        header: isAr ? 'إجمالي تكلفة الوقود المستهلك (ج.م)' : 'Total Fuel Consumed Cost (EGP)',
+      },
       {
         key: 'costPerKmEgp',
         header: isAr ? 'التكلفة لكل كم (ج.م/كم)' : 'Cost per km (EGP/km)',
@@ -427,8 +454,8 @@ export function CostAnalysisView() {
     [cardStartDateTime, cardEndDateTime]
   );
   const cardScaledVehicles = useMemo(
-    () => scaleVehiclesForPeriod(rawVehicles, cardScale),
-    [rawVehicles, cardScale]
+    () => scaleVehiclesForPeriod(rawVehicles, cardScale, unitPriceEgp),
+    [rawVehicles, cardScale, unitPriceEgp]
   );
   const cardVehicleOptions = useMemo(
     () =>
@@ -490,8 +517,8 @@ export function CostAnalysisView() {
     [figureStartDateTime, figureEndDateTime]
   );
   const figureScaledVehicles = useMemo(
-    () => scaleVehiclesForPeriod(rawVehicles, figureScale),
-    [rawVehicles, figureScale]
+    () => scaleVehiclesForPeriod(rawVehicles, figureScale, unitPriceEgp),
+    [rawVehicles, figureScale, unitPriceEgp]
   );
   const figureVehicleOptions = useMemo(
     () =>
@@ -537,8 +564,8 @@ export function CostAnalysisView() {
     [tableStartDateTime, tableEndDateTime]
   );
   const tableScaledVehicles = useMemo(
-    () => scaleVehiclesForPeriod(rawVehicles, tableScale),
-    [rawVehicles, tableScale]
+    () => scaleVehiclesForPeriod(rawVehicles, tableScale, unitPriceEgp),
+    [rawVehicles, tableScale, unitPriceEgp]
   );
   const tableVehicleOptions = useMemo(
     () =>
@@ -648,9 +675,8 @@ export function CostAnalysisView() {
   const currencyUnit = isAr ? 'ج.م' : 'EGP';
   const perKmUnit = isAr ? '/كم' : '/km';
   const perHrUnit = isAr ? '/ساعة' : '/hr';
-  const perLUnit = isAr ? '/لتر' : '/L';
 
-  const columns = useMemo<DataTableColumn<VehicleCostEfficiencyRow>[]>(
+  const columns = useMemo<DataTableColumn<CostVehicleRow>[]>(
     () => [
       {
         key: 'vehicleNo',
@@ -691,12 +717,23 @@ export function CostAnalysisView() {
         render: (val) => `${formatNumber(Number(val), 0)} ${t.common.km}`,
       },
       {
-        key: 'totalFuelCostEgp',
-        header: isAr ? 'إجمالي تكلفة الوقود (ج.م)' : 'Total Fuel Cost (EGP)',
+        key: 'totalRefuelingCostEgp',
+        header: isAr ? 'إجمالي تكلفة التزود بالوقود (ج.م)' : 'Total Refueling Cost (EGP)',
         align: 'right',
         sortable: true,
         render: (val) => (
-          <span className="font-semibold text-ink">{formatEgp(Number(val), 0, lang)}</span>
+          <span className="font-semibold text-royal">{formatEgp(Number(val), 0, lang)}</span>
+        ),
+      },
+      {
+        key: 'totalFuelConsumedCostEgp',
+        header: isAr ? 'إجمالي تكلفة الوقود المستهلك (ج.م)' : 'Total Fuel Consumed Cost (EGP)',
+        align: 'right',
+        sortable: true,
+        render: (val) => (
+          <span className="font-semibold text-success-dark">
+            {formatEgp(Number(val), 0, lang)}
+          </span>
         ),
       },
       {
@@ -857,43 +894,18 @@ export function CostAnalysisView() {
         {loading ? (
           <section
             aria-label={isAr ? 'ملخص مؤشرات التكلفة المالية' : 'Financial KPI summary'}
-            className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
+            className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5"
           >
-            {Array.from({ length: 6 }).map((_, idx) => (
+            {Array.from({ length: 5 }).map((_, idx) => (
               <Skeleton key={idx} variant="card" />
             ))}
           </section>
         ) : (
           <section
             aria-label={isAr ? 'ملخص مؤشرات التكلفة المالية' : 'Financial KPI summary'}
-            className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
+            className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5"
           >
-            {/* Card 1: Total Fuel Cost */}
-            <div className="flex flex-col justify-between rounded-card border border-line/80 bg-white p-5 shadow-card transition-shadow duration-200 hover:shadow-card-hover">
-              <div className="flex items-start justify-between gap-3">
-                <p className="text-xs font-medium uppercase tracking-wide text-ink-muted">
-                  {isAr ? 'إجمالي تكلفة الوقود' : 'Total Fuel Cost'}
-                </p>
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-50 text-ocean-strong">
-                  <Banknote className="h-5 w-5" aria-hidden="true" />
-                </span>
-              </div>
-              <p className="mt-3 text-2xl font-bold tracking-tight text-ink">
-                {formatEgp(kpis.totalFuelCostEgp, 0, lang)}
-              </p>
-              <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-ink-muted">
-                <span className="font-semibold text-ink">
-                  {formatNumber(kpis.totalLiters, 1)} {t.common.ltr}
-                </span>
-                <span>·</span>
-                <span>
-                  {isAr ? 'المتوسط' : 'Avg'} {currencyUnit} {unitPriceEgp.toFixed(2)}
-                  {perLUnit}
-                </span>
-              </div>
-            </div>
-
-            {/* Card 2: Total Refueling Cost (NEW) */}
+            {/* Card 1: Total Refueling Cost */}
             <div className="flex flex-col justify-between rounded-card border border-line/80 bg-white p-5 shadow-card transition-shadow duration-200 hover:shadow-card-hover">
               <div className="flex items-start justify-between gap-3">
                 <p className="text-xs font-medium uppercase tracking-wide text-ink-muted">
@@ -1094,16 +1106,25 @@ export function CostAnalysisView() {
         <section
           aria-label={
             isAr
-              ? 'الرسوم البيانية لإجمالي تكلفة الوقود والتكلفة لكل كم وخسارة التسريب والتكلفة لكل ساعة تشغيل'
-              : 'Total fuel cost, cost per kilometer, estimated fuel leak loss, and cost per operating hour figures'
+              ? 'الرسوم البيانية لتكلفة التزود وتكلفة الوقود المستهلك والتكلفة لكل كم والتكلفة لكل ساعة تشغيل وخسارة التسريب'
+              : 'Total refueling cost, total fuel consumed cost, cost per kilometer, cost per operating hour, and estimated fuel leak loss figures'
           }
           className="grid grid-cols-1 gap-6 lg:grid-cols-2"
         >
           <AreaChart
-            title={isAr ? 'إجمالي تكلفة الوقود' : 'Total Fuel Cost'}
+            title={isAr ? 'إجمالي تكلفة التزود بالوقود' : 'Total Refueling Cost'}
             subtitle={figureScopeSubtitle}
-            data={costTrendSeries.totalFuelCost}
-            color="#2A7EBD"
+            data={costTrendSeries.totalRefuelingCost}
+            color="#283A88"
+            valueType="egp"
+            showTimeframeToggle={false}
+            loading={loading}
+          />
+          <AreaChart
+            title={isAr ? 'إجمالي تكلفة الوقود المستهلك' : 'Total Fuel Consumed Cost'}
+            subtitle={figureScopeSubtitle}
+            data={costTrendSeries.totalFuelConsumedCost}
+            color="#1E6A4C"
             valueType="egp"
             showTimeframeToggle={false}
             loading={loading}
@@ -1118,6 +1139,15 @@ export function CostAnalysisView() {
             loading={loading}
           />
           <AreaChart
+            title={isAr ? 'التكلفة لكل ساعة تشغيل' : 'Cost per Operating Hour'}
+            subtitle={figureScopeSubtitle}
+            data={costTrendSeries.costPerOperatingHour}
+            color="#2A7EBD"
+            valueType="egpPerHr"
+            showTimeframeToggle={false}
+            loading={loading}
+          />
+          <AreaChart
             title={isAr ? 'الخسارة المقدّرة لتسريب الوقود' : 'Estimated Fuel Leak Loss'}
             subtitle={figureScopeSubtitle}
             data={costTrendSeries.leakLoss}
@@ -1125,15 +1155,7 @@ export function CostAnalysisView() {
             valueType="egp"
             showTimeframeToggle={false}
             loading={loading}
-          />
-          <AreaChart
-            title={isAr ? 'التكلفة لكل ساعة تشغيل' : 'Cost per Operating Hour'}
-            subtitle={figureScopeSubtitle}
-            data={costTrendSeries.costPerOperatingHour}
-            color="#283A88"
-            valueType="egpPerHr"
-            showTimeframeToggle={false}
-            loading={loading}
+            className="lg:col-span-2"
           />
         </section>
       </div>
@@ -1189,8 +1211,8 @@ export function CostAnalysisView() {
               </div>
               <p className="mt-0.5 text-xs text-ink-muted">
                 {isAr
-                  ? `إجمالي تكلفة الوقود، التكلفة لكل كم (المستهدف ${currencyUnit} ${targetCostPerKm.toFixed(2)}${perKmUnit})، التكلفة لكل ساعة تشغيل (المستهدف ${currencyUnit} ${targetCostPerHour.toFixed(2)}${perHrUnit})، وهدر التوقف (${formatEgp(tableTotals.totalIdleWasteEgp, 0, lang)} إجمالي) والوفورات الممكنة لكل مركبة.`
-                  : `Total fuel cost, cost per kilometer (target ${currencyUnit} ${targetCostPerKm.toFixed(2)}${perKmUnit}), cost per operating hour (target ${currencyUnit} ${targetCostPerHour.toFixed(2)}${perHrUnit}), idle fuel waste (${formatEgp(tableTotals.totalIdleWasteEgp, 0, lang)} total), and recoverable savings per vehicle.`}
+                  ? `إجمالي تكلفة التزود، تكلفة الوقود المستهلك، التكلفة لكل كم (المستهدف ${currencyUnit} ${targetCostPerKm.toFixed(2)}${perKmUnit})، التكلفة لكل ساعة تشغيل (المستهدف ${currencyUnit} ${targetCostPerHour.toFixed(2)}${perHrUnit})، وهدر التوقف (${formatEgp(tableTotals.totalIdleWasteEgp, 0, lang)} إجمالي) والوفورات الممكنة لكل مركبة.`
+                  : `Total refueling cost, total fuel consumed cost, cost per kilometer (target ${currencyUnit} ${targetCostPerKm.toFixed(2)}${perKmUnit}), cost per operating hour (target ${currencyUnit} ${targetCostPerHour.toFixed(2)}${perHrUnit}), idle fuel waste (${formatEgp(tableTotals.totalIdleWasteEgp, 0, lang)} total), and recoverable savings per vehicle.`}
               </p>
             </div>
             <div className="flex shrink-0 flex-wrap items-center gap-3">
